@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import { formatThaiTimeDate } from '@/lib/dateFormat';
 import {
   ChevronLeft,
   ChevronRight,
@@ -387,7 +388,7 @@ export function DiagramViewer({
                     <span>• {v.changeNote || 'Saved'}</span>
                   </div>
                   <div className="text-[11px] text-slate-500 mt-0.5">
-                    {new Date(v.createdAt).toLocaleString()}
+                    {formatThaiTimeDate(v.createdAt)}
                     {v.createdBy ? ` • by ${v.createdBy.fullName || v.createdBy.username}` : ''}
                   </div>
                 </div>

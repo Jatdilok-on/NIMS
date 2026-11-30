@@ -244,6 +244,7 @@ model UserSitePermission {
   canEditCredentials Boolean  @default(false)
   canViewMaintenance Boolean  @default(true)
   canEditMaintenance Boolean  @default(false)
+  canViewNasMonitor  Boolean  @default(false)
   canManageSite      Boolean  @default(false)
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
@@ -389,6 +390,7 @@ model Device {
   credentials        Credential[]
   maintenanceRecords MaintenanceRecord[]
   auditLogs          AuditLog[]
+  nasMonitorProfile  NasMonitorProfile?
 
   @@index([siteId, category])
   @@index([siteId, managementIp])
@@ -798,4 +800,286 @@ model SiteAgent {
 
   @@index([siteId])
   @@map("site_agents")
+}
+
+// ============================================================================
+// 10. NAS BACKUP SECURITY MONITOR (NBSM - READ-ONLY MONITORING)
+// ============================================================================
+
+enum NasPlatform {
+  SYNOLOGY
+  QNAP
+  LINUX_NAS
+  RSYNC_SERVER
+}
+
+enum NasMonitorProtocol {
+  SNMPV3
+  SSH_RO
+  NAS_API_RO
+  RSYNC_LOG
+  SYSLOG
+  SMB_NFS_RO
+}
+
+enum NasMonitorState {
+  HEALTHY
+  WARNING
+  CRITICAL_WARNING
+  CRITICAL
+  UNKNOWN
+}
+
+enum NasBackupResult {
+  SUCCESS
+  FAILED
+  RUNNING
+  WARNING
+  UNKNOWN
+}
+
+enum NasBackupMethod {
+  HYPER_BACKUP
+  HBS3
+  RSYNC
+  SNAPSHOT_REPLICATION
+  OTHER
+}
+
+enum NasAlertSeverity {
+  LOW
+  WARNING
+  HIGH
+  CRITICAL
+}
+
+enum NasAlertStatus {
+  OPEN
+  ACKNOWLEDGED
+  INVESTIGATING
+  RESOLVED
+}
+
+enum NasIntegrityStatus {
+  VERIFIED
+  MISSING_FILES
+  CORRUPTED
+  UNEXPECTED_CHANGES
+  PENDING
+  FAILED
+}
+
+model NasMonitorProfile {
+  id                 String             @id @default(auto()) @map("_id") @db.ObjectId
+  deviceId           String             @unique @db.ObjectId
+  siteId             String             @db.ObjectId
+  platform           NasPlatform        @default(SYNOLOGY)
+  hostname           String?
+  firmwareVersion    String?
+  department         String?
+  backupRole         String             @default("SOURCE")
+  monitoringProtocol NasMonitorProtocol @default(SNMPV3)
+  monitoringStatus   NasMonitorState    @default(UNKNOWN)
+  readOnlyUsername   String?
+  secretEncrypted    String?
+  pollIntervalSec    Int                @default(300)
+  storageAlertMuted  Boolean            @default(false)
+  lastCheckAt        DateTime?
+  lastError          String?
+  isEnabled          Boolean            @default(true)
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  device           Device               @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  storageSnapshots NasStorageSnapshot[]
+  securityAlerts   NasSecurityAlert[]
+  integrityRuns    NasIntegrityRun[]
+
+  @@index([siteId])
+  @@index([monitoringStatus])
+  @@map("nas_monitor_profiles")
+}
+
+model NasBackupJob {
+  id                    String          @id @default(auto()) @map("_id") @db.ObjectId
+  siteId                String          @db.ObjectId
+  sourceNasId           String?         @db.ObjectId
+  destinationNasId      String?         @db.ObjectId
+  jobName               String
+  sourceName            String
+  destinationName       String
+  sourcePath            String
+  destinationPath       String
+  fileNamePattern       String?
+  backupType            NasBackupMethod @default(HYPER_BACKUP)
+  scheduleCron          String          @default("0 2 * * *")
+  checkIntervalMin      Int             @default(15)
+  dailyCheckTime        String?
+  maxFileAgeHours       Int             @default(24)
+  expectedMaxDurationMin Int            @default(120)
+  lastStatus            NasBackupResult @default(UNKNOWN)
+  lastStartTime         DateTime?
+  lastEndTime           DateTime?
+  lastDurationSec       Int?
+  lastSizeBytes         Float?
+  lastTransferSpeedMbps Float?
+  lastSuccessAt         DateTime?
+  lastFailedAt          DateTime?
+  lastErrorMessage      String?
+  isEnabled             Boolean         @default(true)
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+
+  runs NasBackupRun[]
+
+  @@index([siteId])
+  @@index([lastStatus])
+  @@map("nas_backup_jobs")
+}
+
+model NasBackupRun {
+  id                String          @id @default(auto()) @map("_id") @db.ObjectId
+  jobId             String          @db.ObjectId
+  siteId            String          @db.ObjectId
+  status            NasBackupResult
+  startTime         DateTime
+  endTime           DateTime?
+  durationSec       Int?
+  sizeBytes         Float?
+  transferSpeedMbps Float?
+  filesTransferred  Int?
+  errorMessage      String?
+  anomalyFlags      String[]
+  createdAt         DateTime        @default(now())
+
+  job NasBackupJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([jobId, startTime])
+  @@index([siteId, startTime])
+  @@map("nas_backup_runs")
+}
+
+model NasStorageSnapshot {
+  id                 String          @id @default(auto()) @map("_id") @db.ObjectId
+  nasProfileId       String          @db.ObjectId
+  siteId             String          @db.ObjectId
+  raidStatus         String          @default("HEALTHY")
+  diskHealth         String          @default("NORMAL")
+  smartStatus        String          @default("PASSED")
+  maxDiskTempC       Int?
+  storagePoolStatus  String          @default("ONLINE")
+  volumeStatus       String          @default("NORMAL")
+  totalCapacityBytes Float
+  usedBytes          Float
+  freeBytes          Float
+  usagePercent       Float
+  snapshotUsageBytes Float           @default(0)
+  snapshotCount      Int             @default(0)
+  healthLevel        NasMonitorState @default(HEALTHY)
+  diskDetails        Json?
+  collectedAt        DateTime        @default(now())
+
+  nasProfile NasMonitorProfile @relation(fields: [nasProfileId], references: [id], onDelete: Cascade)
+
+  @@index([nasProfileId, collectedAt])
+  @@index([siteId, collectedAt])
+  @@map("nas_storage_snapshots")
+}
+
+model NasSecurityAlert {
+  id                  String           @id @default(auto()) @map("_id") @db.ObjectId
+  siteId              String           @db.ObjectId
+  nasProfileId        String?          @db.ObjectId
+  jobId               String?          @db.ObjectId
+  severity            NasAlertSeverity @default(WARNING)
+  status              NasAlertStatus   @default(OPEN)
+  category            String
+  title               String
+  description         String
+  evidence            Json?
+  requiresHumanReview Boolean          @default(true)
+  acknowledgedBy      String?
+  acknowledgedAt      DateTime?
+  resolvedBy          String?
+  resolvedAt          DateTime?
+  resolutionNotes     String?
+  detectedAt          DateTime         @default(now())
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @updatedAt
+
+  nasProfile NasMonitorProfile? @relation(fields: [nasProfileId], references: [id], onDelete: SetNull)
+
+  @@index([siteId, status])
+  @@index([severity, detectedAt])
+  @@map("nas_security_alerts")
+}
+
+model NasIntegrityRun {
+  id                     String             @id @default(auto()) @map("_id") @db.ObjectId
+  siteId                 String             @db.ObjectId
+  nasProfileId           String             @db.ObjectId
+  jobId                  String?            @db.ObjectId
+  targetPath             String
+  status                 NasIntegrityStatus @default(PENDING)
+  totalFilesChecked      Int                @default(0)
+  expectedFileCount      Int                @default(0)
+  missingFilesCount      Int                @default(0)
+  corruptedFilesCount    Int                @default(0)
+  unexpectedChangesCount Int                @default(0)
+  totalSizeBytes         Float              @default(0)
+  manifestHashSha256     String?
+  sampleLimit            Int                @default(250)
+  findings               Json?
+  startedAt              DateTime           @default(now())
+  completedAt            DateTime?
+  createdAt              DateTime           @default(now())
+
+  nasProfile NasMonitorProfile @relation(fields: [nasProfileId], references: [id], onDelete: Cascade)
+
+  @@index([nasProfileId, startedAt])
+  @@index([siteId, startedAt])
+  @@map("nas_integrity_runs")
+}
+
+model NasMonitorConfig {
+  id                      String   @id @default(auto()) @map("_id") @db.ObjectId
+  key                     String   @unique @default("default")
+  storageWarningPct       Int      @default(70)
+  storageHighPct          Int      @default(80)
+  storageCriticalPct      Int      @default(90)
+  backupSizeDropPct       Int      @default(40)
+  backupSizeSpikePct      Int      @default(200)
+  backupDurationSpikePct  Int      @default(180)
+  failedLoginThreshold    Int      @default(5)
+  massFileChangeThreshold Int      @default(500)
+  suspiciousExtensions    String[]
+  integritySampleLimit    Int      @default(250)
+  smtpEnabled             Boolean  @default(false)
+  smtpHost                String?
+  smtpPort                Int      @default(25)
+  smtpFrom                String?
+  smtpRecipients          String[]
+  syslogEnabled           Boolean  @default(false)
+  syslogHost              String?
+  syslogPort              Int      @default(514)
+  updatedAt               DateTime @updatedAt
+
+  @@map("nas_monitor_configs")
+}
+
+model NasNotificationLog {
+  id             String           @id @default(auto()) @map("_id") @db.ObjectId
+  siteId         String?          @db.ObjectId
+  alertId        String?          @db.ObjectId
+  channel        String
+  severity       NasAlertSeverity
+  subject        String
+  message        String
+  recipient      String?
+  deliveryStatus String           @default("SENT")
+  errorMessage   String?
+  createdAt      DateTime         @default(now())
+
+  @@index([createdAt])
+  @@map("nas_notification_logs")
 }

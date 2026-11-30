@@ -42,6 +42,7 @@ function makeUser(
         canEditCredentials: true,
         canViewMaintenance: true,
         canEditMaintenance: true,
+        canViewNasMonitor: true,
         canManageSite: true,
         createdAt: new Date(),
         updatedAt: new Date(),

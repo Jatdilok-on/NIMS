@@ -5,6 +5,7 @@ import { Plus, Trash2, Wrench, X } from 'lucide-react';
 import { ConfirmActionModal } from '@/components/common/ConfirmActionModal';
 import { SearchInputWithClear } from '@/components/common/SiteFilterBar';
 import { apiFetch, ApiError } from '@/lib/api';
+import { formatThaiDate } from '@/lib/dateFormat';
 import { useI18n } from '@/lib/i18n';
 
 interface MaintenanceItem {
@@ -167,7 +168,7 @@ export function MaintenancePanel({
                   </p>
                 )}
                 <div className="text-xs text-slate-400">
-                  {t('maint.dateLabel')} {new Date(r.performedAt).toLocaleDateString()} •{' '}
+                  {t('maint.dateLabel')} {formatThaiDate(r.performedAt)} •{' '}
                   {t('maint.engineerLabel')} {r.engineerName || '-'}
                   {r.device ? ` • ${t('maint.deviceLabel')} ${r.device.name}` : ''}
                 </div>

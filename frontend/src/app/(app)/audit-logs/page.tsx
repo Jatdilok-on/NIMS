@@ -9,6 +9,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
+import { formatThaiTimeDate } from '@/lib/dateFormat';
 import { useAuth } from '@/lib/auth-context';
 import { TranslationKey, useI18n } from '@/lib/i18n';
 import { Site } from '@/lib/types';
@@ -452,7 +453,7 @@ export default function AuditLogsPage() {
                     logs.map((l) => (
                       <tr key={l.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
                         <td className="px-4 py-2.5 text-xs text-slate-500 whitespace-nowrap">
-                          {new Date(l.createdAt).toLocaleString()}
+                          {formatThaiTimeDate(l.createdAt)}
                         </td>
                         <td className="px-4 py-2.5 font-semibold whitespace-nowrap">{l.username}</td>
                         <td className="px-4 py-2.5 whitespace-nowrap">
@@ -659,7 +660,7 @@ export default function AuditLogsPage() {
                     apiLogs.map((row) => (
                       <tr key={row.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
                         <td className="px-4 py-2 text-xs text-slate-500 whitespace-nowrap">
-                          {new Date(row.timestamp).toLocaleString()}
+                          {formatThaiTimeDate(row.timestamp)}
                         </td>
                         <td className="px-4 py-2 whitespace-nowrap">
                           <span

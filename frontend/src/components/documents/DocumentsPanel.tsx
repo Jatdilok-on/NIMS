@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { formatThaiDate, formatThaiTimeDate } from '@/lib/dateFormat';
 import {
   Download,
   Eye,
@@ -732,7 +733,7 @@ export function DocumentsPanel({
                     <td className="px-4 py-3 text-xs font-mono">v{doc.currentVersion}</td>
                     <td className="px-4 py-3 text-xs">{formatBytes(doc.fileSize)}</td>
                     <td className="px-4 py-3 text-xs text-slate-500">
-                      {new Date(doc.updatedAt).toLocaleDateString()}
+                      {formatThaiDate(doc.updatedAt)}
                     </td>
                     <td className="px-4 py-3 text-right whitespace-nowrap">
                       <button
@@ -889,7 +890,7 @@ export function DocumentsPanel({
                     </div>
                     <div className="text-slate-500">
                       {v.changeNote || '-'} • {formatBytes(v.fileSize)} •{' '}
-                      {new Date(v.createdAt).toLocaleString()}
+                      {formatThaiTimeDate(v.createdAt)}
                     </div>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">

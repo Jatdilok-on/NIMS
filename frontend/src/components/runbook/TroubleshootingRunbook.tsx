@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { formatThaiTimeDate } from '@/lib/dateFormat';
 import {
   AlertTriangle,
   ArrowRight,
@@ -835,7 +836,7 @@ export function TroubleshootingRunbook() {
                         <span className="text-[11px] text-slate-400">
                           {t('runbook.updatedBy')}: {activeGuide.updatedBy}
                           {activeGuide.updatedAt
-                            ? ` • ${new Date(activeGuide.updatedAt).toLocaleString()}`
+                            ? ` • ${formatThaiTimeDate(activeGuide.updatedAt)}`
                             : ''}
                         </span>
                       )}

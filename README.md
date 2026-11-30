@@ -38,7 +38,7 @@
   - จัดเก็บเอกสารแยกหมวดหมู่ มีระบบอัปเดตเวอร์ชันและดาวน์โหลดย้อนหลัง รวมถึงบันทึกประวัติงานซ่อมบำรุง/อัปเกรดเฟิร์มแวร์
 
 - **ระบบผู้ใช้งาน, สิทธิ์ (RBAC), สถานะออนไลน์เรียลไทม์, ความปลอดภัย และ Audit / API Logs**
-  - รองรับ Role 5 ระดับ: `SUPER_ADMIN`, `SITE_ADMIN`, `NETWORK_ENGINEER`, `VIEWER`, `IP_VIEWER` พร้อมกำหนดสิทธิ์ราย Site และรายโมดูล (รองรับ Bulk Assign) และการบังคับสิทธิ์ฝั่ง UI + API
+  - รองรับ Role 5 ระดับ: `SUPER_ADMIN`, `SITE_ADMIN`, `NETWORK_ENGINEER`, `VIEWER`, `IP_VIEWER` พร้อมกำหนดสิทธิ์ราย Site และรายโมดูล (รวมสิทธิ์ **`View NAS`** สำหรับกำหนดว่าใครเข้าดูหน้าตรวจสอบ Backup NAS ได้บ้าง) รองรับ Bulk Assign และการบังคับสิทธิ์ฝั่ง UI + API
   - **Realtime User Presence (`/users`):** แสดงสถานะผู้ใช้กำลังใช้งาน **`ONLINE` (ไฟเขียวกระพริบ)** / **`OFFLINE`** แบบเรียลไทม์ พร้อมจำนวน Session ที่เปิดอยู่, เวลาใช้งานล่าสุด และ IP ล่าสุด
   - **Audit Logs แยกหมวด & API Traffic Monitor (`/audit-logs`):** จำแนกหมวดหมู่ Log (เข้าสู่ระบบ/สิทธิ์, สถานะอุปกรณ์ `ONLINE ↔ OFFLINE`, อุปกรณ์/IPAM/ผัง, รหัสผ่าน/เอกสาร/ซ่อมบำรุง, ผู้ใช้/ระบบ), กรองแยกตาม Site พร้อมสรุปรายละเอียด และแท็บ **API Traffic Logs** สำหรับ `SUPER_ADMIN` ดูการเรียก API แบบเรียลไทม์
   - รองรับการเพิ่มผู้ใช้งานจำนวนมากด้วยการ Import Excel / CSV และบังคับเปลี่ยนรหัสผ่านเมื่อเข้าสู่ระบบครั้งแรก (`First-Login Password Change`)
@@ -56,6 +56,12 @@
   - Ping อุปกรณ์ภายในแต่ละ Site อัตโนมัติ พร้อมแสดงไฟ LED กระพริบ Up/Down, Latency (`ms`), แสงวิ่งบนสาย Link Cable ในหน้า Network Diagram, จุดสถานะบนหน้า IPAM และรีเซ็ตสถานะ Ping ค้างอัตโนมัติเมื่อหยุด/ลบ Agent
   - สำหรับ **Site คนละวงเน็ต (Cross-Network)** ใช้ **Notebook Bridge (`agent/relay/nims-relay-bridge.mjs`) + Cloudflare Workers & D1 Relay** สำหรับกรณี Server ออกเน็ตไม่ได้และไม่ต้องการเปิด Port Firewall
   - ดูผังสถาปัตยกรรม, Flow การทำงานทั้งหมด, ตารางสิทธิ์ RBAC และตัวเลขการรองรับ (Capacity) ได้ที่ [docs/PRESENTATION_FLOW.md](docs/PRESENTATION_FLOW.md)
+
+- **ระบบตรวจสอบ Backup NAS (NAS Backup Security Monitor — NBSM `/nas-monitor`)**
+  - **ทำงานแบบ 100% Offline & Read-Only:** ห้ามใช้บัญชี `root`/`admin`, ไม่มีสิทธิ์แก้ไข/ลบไฟล์ Backup หรือ Snapshot บนตัว NAS และเข้ารหัสข้อมูลบัญชี Read-Only ด้วย **AES-256-GCM** พร้อมเชื่อมต่อ SMB/UNC Share (`\\IP\share`) อัตโนมัติผ่าน `net use` เมื่อเข้าถึงจาก Windows Server
+  - **ติดตามงาน Backup (Server → NAS / NAS → NAS):** สแกนโฟลเดอร์ปลายทางบน NAS, กรองชื่อไฟล์ด้วย Wildcard (`ERP_*`, `*.zip`, `.txt`), แกะวันเวลาจากชื่อไฟล์อัตโนมัติ, แสดงรายชื่อไฟล์ล่าสุดที่พบ และตั้งรอบเวลาเช็กอัตโนมัติราย Job ได้ทั้งแบบ **ความถี่ (ทุก 5 นาที – 24 ชั่วโมง)** หรือ **เวลาประจำวัน (กี่โมง)**
+  - **สุขภาพ Storage & ตัวดูโฟลเดอร์ (Folder Explorer):** ดึงความจุจริง (Total / Used / Free / %) จาก SMB Share ผ่าน `fs.statfsSync` พร้อมเกณฑ์แจ้งเตือน 70% / 80% / 90%, อัปเดตค่า RAID/SMART/อุณหภูมิดิสก์, เปิดดูโฟลเดอร์ย่อยพร้อมวันที่แก้ไขล่าสุด และตรวจสอบความสมบูรณ์ของไฟล์ด้วย **SHA-256**
+  - **รายงาน Offline & การแจ้งเตือน:** ออกรายงานรายวัน/รายสัปดาห์/รายเดือน/ความล้มเหลว/Storage/ความปลอดภัย/SHA-256 ในรูปแบบ **PDF, CSV, Excel (`.xlsx`)** แบบ Offline 100% พร้อมบันทึก Audit Log ทุกการเปลี่ยนแปลง
 
 - **ตั้งค่าระบบ สำรองและกู้คืนข้อมูล (System Settings, Backup & Retention `/settings`)**
   - สร้างไฟล์สำรองแบบ ZIP (เลือกได้ทั้ง **Full Backup: MongoDB + Storage Files** หรือ **Database Only** พร้อมระบุ **Notes**) และมี SHA-256 Manifest ทั้งแบบกดสำรองเองและตั้งเวลาอัตโนมัติ (รายวัน/รายสัปดาห์/รายเดือน)
@@ -107,6 +113,11 @@
 
 ## การติดตั้งบน Windows Server และการอัปเดตแพตช์ (Production & Patch Upgrade)
 
+### 0. โมดูลตรวจสอบ Backup NAS (NBSM — 100% Offline & Read-Only)
+- **คิว/งาน Backup (Server → NAS):** สแกนโฟลเดอร์ปลายทางบน NAS แบบ Read-Only (เช่น `\\191.20.110.14\test-read`), กรองชื่อไฟล์ (Wildcard เช่น `ERP_*` / `*.zip`), แกะวันเวลาจากชื่อไฟล์ และตั้งรอบเช็กอัตโนมัติได้ราย Job (ทุก 5 นาที – 24 ชั่วโมง)
+- **สุขภาพ Storage & ตัวดูโฟลเดอร์:** ดึงความจุจริง (Total / Used / Free / %) จาก SMB/UNC Share, เปิดดูโฟลเดอร์ย่อยพร้อมวันที่แก้ไขล่าสุด และตรวจสอบความสมบูรณ์ของไฟล์ด้วย SHA-256
+- **รายงาน & สิทธิ์การเข้าถึง (RBAC):** ออกรายงาน PDF / CSV / Excel แบบ Offline และกำหนดสิทธิ์ราย User/Site ด้วยช่อง **`View NAS`** ในหน้าผู้ใช้งานและสิทธิ์ (RBAC)
+
 ### 1. ติดตั้ง Production Server ครั้งแรก (Windows Startup Task)
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\deploy-windows-server.ps1 -InstallStartupTask -OpenFirewall
@@ -124,6 +135,7 @@ Start-Sleep -Seconds 2
 Remove-Item (Join-Path $wd "frontend\.next") -Recurse -Force -ErrorAction SilentlyContinue
 Remove-Item (Join-Path $wd "backend\dist") -Recurse -Force -ErrorAction SilentlyContinue
 Expand-Archive -Path "C:\nims-production-patch.zip" -DestinationPath $wd -Force
+Push-Location $wd; npm run setup:db; Pop-Location
 Start-ScheduledTask -TaskName "NIMS Production Server"
 Start-ScheduledTask -TaskName "NIMS HTTPS Proxy"
 Start-Sleep -Seconds 4

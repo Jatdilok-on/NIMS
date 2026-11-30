@@ -117,4 +117,14 @@ export async function ensureReferenceData(): Promise<void> {
       },
     });
   }
+
+  const existingNasConfig = await prisma.nasMonitorConfig.findUnique({ where: { key: 'default' } });
+  if (!existingNasConfig) {
+    await prisma.nasMonitorConfig.create({
+      data: {
+        key: 'default',
+        suspiciousExtensions: ['.locked', '.encrypted', '.crypt', '.lockbit', '.akira', '.ryuk'],
+      },
+    });
+  }
 }

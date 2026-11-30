@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { formatThaiTimeDate } from '@/lib/dateFormat';
 import {
   Database,
   Download,
@@ -609,7 +610,7 @@ export default function SettingsAndBackupPage() {
                       </td>
                       <td className="py-2.5 pr-4 text-xs">{formatBytes(b.fileSize)}</td>
                       <td className="py-2.5 pr-4 text-xs text-slate-500">
-                        <div>{new Date(b.startedAt).toLocaleString()}</div>
+                        <div>{formatThaiTimeDate(b.startedAt)}</div>
                         {b.initiatedBy?.username && (
                           <div className="text-[11px] text-slate-400">by {b.initiatedBy.username}</div>
                         )}

@@ -77,6 +77,7 @@ const sitePermSchema = z.object({
   canEditCredentials: z.boolean().default(false),
   canViewMaintenance: z.boolean().default(true),
   canEditMaintenance: z.boolean().default(false),
+  canViewNasMonitor: z.boolean().default(false),
   canManageSite: z.boolean().default(false),
 });
 
@@ -126,13 +127,14 @@ function buildDefaultPermissionsForRole(roleCode: RoleCode) {
     canEditCredentials: !isIpViewer && isSiteAdmin,
     canViewMaintenance: true,
     canEditMaintenance: !isIpViewer && canEdit,
+    canViewNasMonitor: !isIpViewer && canEdit,
     canManageSite: !isIpViewer && isSiteAdmin,
   };
 }
 
 function sanitizeSitePermissionForRole(
   userId: string,
-  sp: z.infer<typeof sitePermSchema>,
+  sp: Omit<z.infer<typeof sitePermSchema>, 'canViewNasMonitor'> & { canViewNasMonitor?: boolean },
   roleCode: RoleCode,
 ) {
   const isIpViewer = roleCode === RoleCode.IP_VIEWER;
@@ -155,6 +157,7 @@ function sanitizeSitePermissionForRole(
     canEditCredentials: readOnly ? false : sp.canEditCredentials,
     canViewMaintenance: sp.canViewMaintenance,
     canEditMaintenance: readOnly ? false : sp.canEditMaintenance,
+    canViewNasMonitor: Boolean(sp.canViewNasMonitor),
     canManageSite:
       roleCode === RoleCode.SITE_ADMIN || roleCode === RoleCode.SUPER_ADMIN
         ? sp.canManageSite

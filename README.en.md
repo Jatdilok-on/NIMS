@@ -38,7 +38,7 @@ An on-premise web application for centralized multi-site network infrastructure 
   - Categorized document storage with file versioning and downloads, alongside maintenance/firmware upgrade logs.
 
 - **Users, RBAC, Realtime User Presence, Security & Audit / API Logs**
-  - 5 role levels (`SUPER_ADMIN`, `SITE_ADMIN`, `NETWORK_ENGINEER`, `VIEWER`, `IP_VIEWER`) with per-site module permissions and Bulk Assign enforced across UI and API.
+  - 5 role levels (`SUPER_ADMIN`, `SITE_ADMIN`, `NETWORK_ENGINEER`, `VIEWER`, `IP_VIEWER`) with per-site module permissions (including **`View NAS`** / `canViewNasMonitor` to control access to the NAS Backup Monitor) and Bulk Assign enforced across UI and API.
   - **Realtime User Presence (`/users`):** Live **`ONLINE` (blinking green)** / **`OFFLINE`** indicators per user with active session count, last active timestamp, and last known IP.
   - **Categorized Audit Logs & API Traffic Monitor (`/audit-logs`):** Category split tabs (Auth/RBAC, Device `ONLINE ↔ OFFLINE` transitions, Inventory/IPAM/Diagrams, Vault/Docs/Maint, Users/Sites/System), site filtering, readable event details, and a **Super Admin-only API Traffic Monitor** inspecting live `/api/*` requests with method/status filters and secret redaction.
   - Bulk user import via Excel/CSV and forced first-login password change.
@@ -56,6 +56,12 @@ An on-premise web application for centralized multi-site network infrastructure 
   - Automatically pings devices per site with live Up/Down LEDs, latency (`ms`), animated diagram link cables, IPAM live indicators, and automatic stale-ping reset when an agent is stopped or deleted.
   - Supports **Cross-Network** deployments using **Notebook Bridge (`agent/relay/nims-relay-bridge.mjs`) + Cloudflare Workers & D1 Relay** for air-gapped servers without opening inbound firewall ports.
   - See architecture diagrams, flows, RBAC matrix, and capacity specs in [docs/PRESENTATION_FLOW.md](docs/PRESENTATION_FLOW.md).
+
+- **NAS Backup Security Monitor (NBSM `/nas-monitor`)**
+  - **100% Offline & Read-Only Architecture:** Rejects `root`/`admin` accounts, never deletes/modifies backup files or snapshots on the NAS, encrypts read-only credentials with **AES-256-GCM**, and automatically authenticates Windows SMB/UNC shares (`\\IP\share`) via `net use` when running under Scheduled Tasks.
+  - **Backup Job Monitoring (Server → NAS / NAS → NAS):** Scans destination NAS shares, filters filenames by wildcard pattern (`ERP_*`, `*.zip`, `.txt`), extracts date/time from filenames, displays matched files, and supports per-job check schedules (**Interval**: 5 min – 24 hours, or **Daily Time**: `HH:mm`).
+  - **Storage Health & Folder Explorer:** Reads real SMB share capacity (`fs.statfsSync`) with configurable 70% / 80% / 90% thresholds, tracks RAID/SMART/disk temperature, browses subfolders with modified timestamps, and runs bounded read-only **SHA-256** integrity checks.
+  - **Offline Reports & Alerts:** Generates Daily/Weekly/Monthly/Failure/Storage/Incident/Integrity reports in **PDF, CSV, and Excel (`.xlsx`)** 100% offline with full Audit Log recording.
 
 - **System Settings, Backup & Retention (`/settings`)**
   - Portable `.zip` backups supporting **Full Backup (MongoDB + Storage Files)** or **Database Only** with optional **notes** and a SHA-256 manifest, for both manual and scheduled jobs (daily/weekly/monthly).
@@ -107,6 +113,11 @@ An on-premise web application for centralized multi-site network infrastructure 
 
 ## Windows Server Production Deployment & Patch Upgrade
 
+### 0. NAS Backup Security Monitor (NBSM — 100% Offline & Read-Only)
+- **Backup Job Monitoring (Server → NAS):** Scans NAS destination shares in read-only mode (e.g., `\\191.20.110.14\test-read`), supports filename wildcard patterns and date/time extraction, and runs per-job check intervals (5 min – 24 hours).
+- **Storage Health & Folder Explorer:** Reads real SMB share capacity (`fs.statfsSync`), browses subfolders with modified timestamps, and performs bounded read-only SHA-256 integrity checks.
+- **Offline Reports & RBAC:** Exports PDF / CSV / Excel reports offline and controls per-user/site visibility via the **`View NAS`** (`canViewNasMonitor`) permission flag.
+
 ### 1. First-Time Windows Server Setup (Startup Task)
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\deploy-windows-server.ps1 -InstallStartupTask -OpenFirewall
@@ -124,6 +135,7 @@ Start-Sleep -Seconds 2
 Remove-Item (Join-Path $wd "frontend\.next") -Recurse -Force -ErrorAction SilentlyContinue
 Remove-Item (Join-Path $wd "backend\dist") -Recurse -Force -ErrorAction SilentlyContinue
 Expand-Archive -Path "C:\nims-production-patch.zip" -DestinationPath $wd -Force
+Push-Location $wd; npm run setup:db; Pop-Location
 Start-ScheduledTask -TaskName "NIMS Production Server"
 Start-ScheduledTask -TaskName "NIMS HTTPS Proxy"
 Start-Sleep -Seconds 4

@@ -65,6 +65,7 @@ export interface SitePermission {
   canEditCredentials: boolean;
   canViewMaintenance: boolean;
   canEditMaintenance: boolean;
+  canViewNasMonitor?: boolean;
   canManageSite: boolean;
 }
 

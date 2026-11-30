@@ -3,6 +3,7 @@ import { createApp } from './app';
 import { ensureReferenceData } from './lib/bootstrap';
 import { ensureDir } from './lib/storage';
 import { refreshBackupScheduler } from './lib/backup';
+import { startNasMonitorScheduler } from './lib/nasMonitor/scheduler';
 
 async function main() {
   ensureDir(env.storageRoot);
@@ -10,6 +11,7 @@ async function main() {
 
   await ensureReferenceData();
   await refreshBackupScheduler();
+  startNasMonitorScheduler();
 
   const app = createApp();
   app.listen(env.port, () => {

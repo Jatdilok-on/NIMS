@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { formatThaiTimeDate } from '@/lib/dateFormat';
 import {
   AlertTriangle,
   ChevronDown,
@@ -744,10 +745,7 @@ export function InventoryPanel({
                             ? `Miss (${dev.consecutiveMisses})`
                             : 'No reply'}
                           {' • '}
-                          {new Date(dev.lastPingAt).toLocaleTimeString([], {
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })}
+                          {formatThaiTimeDate(dev.lastPingAt)}
                         </div>
                       )}
                     </td>

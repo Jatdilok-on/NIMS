@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { formatThaiDate, formatThaiTimeDate } from '@/lib/dateFormat';
 import {
   BookOpen,
   ClipboardCopy,
@@ -372,8 +373,8 @@ export function CredentialsPanel({
               { label: 'Management URL', value: cred.url || '-', mono: true, isUrl: Boolean(cred.url) },
               {
                 label: 'Updated / Expires',
-                value: `${new Date(cred.passwordUpdatedAt).toLocaleDateString()}${
-                  cred.passwordExpiresAt ? ` → Exp: ${new Date(cred.passwordExpiresAt).toLocaleDateString()}` : ''
+                value: `${formatThaiDate(cred.passwordUpdatedAt)}${
+                  cred.passwordExpiresAt ? ` → Exp: ${formatThaiDate(cred.passwordExpiresAt)}` : ''
                 }`,
               },
             ];
@@ -600,7 +601,7 @@ export function CredentialsPanel({
 
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs pt-1">
                   <div className="text-slate-500">
-                    {t('vault.updated')} {new Date(cred.passwordUpdatedAt).toLocaleDateString()}
+                    {t('vault.updated')} {formatThaiDate(cred.passwordUpdatedAt)}
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
                     {getSafeExternalUrl(cred.url) && (
@@ -724,7 +725,7 @@ export function CredentialsPanel({
                       <span className="font-mono">{l.action}</span>
                     </div>
                     <span className="text-slate-500">
-                      {new Date(l.createdAt).toLocaleString()}
+                      {formatThaiTimeDate(l.createdAt)}
                     </span>
                   </div>
                 ))

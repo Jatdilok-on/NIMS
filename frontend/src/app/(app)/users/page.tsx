@@ -22,6 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import { apiFetch, apiUploadWithProgress, ApiError } from '@/lib/api';
+import { formatThaiTimeDate } from '@/lib/dateFormat';
 import { ConfirmActionModal } from '@/components/common/ConfirmActionModal';
 import { FileDropzone } from '@/components/common/FileDropzone';
 import { useAuth } from '@/lib/auth-context';
@@ -516,9 +517,9 @@ export default function UsersPage() {
                   <td className="px-4 py-3 text-xs text-slate-500">
                     <div>
                       {u.lastActiveAt
-                        ? new Date(u.lastActiveAt).toLocaleString()
+                        ? formatThaiTimeDate(u.lastActiveAt)
                         : u.lastLoginAt
-                          ? new Date(u.lastLoginAt).toLocaleString()
+                          ? formatThaiTimeDate(u.lastLoginAt)
                           : 'Never'}
                     </div>
                     {u.lastKnownIp && (
@@ -660,6 +661,7 @@ function buildDefaultSitePermission(siteId: string, roleCode: RoleCode): SitePer
     canEditCredentials: !isIpViewer && isSiteAdmin,
     canViewMaintenance: true,
     canEditMaintenance: !isIpViewer && canEdit,
+    canViewNasMonitor: !isIpViewer && canEdit,
     canManageSite: !isIpViewer && isSiteAdmin,
   };
 }
@@ -878,6 +880,7 @@ function buildPresetSitePermission(
     canEditCredentials: isFull,
     canViewMaintenance: true,
     canEditMaintenance: isEng || isFull,
+    canViewNasMonitor: isEng || isFull,
     canManageSite: isFull,
   };
   return sanitizePermissionForUi(base, roleCode);
@@ -1094,6 +1097,7 @@ function SitePermissionsModal({
     { key: 'canEditDocuments', label: 'Edit Docs' },
     { key: 'canViewCredentials', label: 'View Creds' },
     { key: 'canEditCredentials', label: 'Edit Creds' },
+    { key: 'canViewNasMonitor', label: 'View NAS' },
   ];
 
   const currentIdx = primaryUser ? allUsers.findIndex((u) => u.id === primaryUser.id) : -1;

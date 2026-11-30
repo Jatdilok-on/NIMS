@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { formatThaiTimeDate } from '@/lib/dateFormat';
 import { useRouter } from 'next/navigation';
 import {
   Activity,
@@ -963,7 +964,7 @@ export default function DashboardPage() {
                         className="hover:bg-slate-50/70 dark:hover:bg-slate-800/35 transition-colors"
                       >
                         <td className="py-2.5 pr-4 text-xs text-[var(--nims-muted)] whitespace-nowrap font-mono">
-                          {new Date(log.createdAt).toLocaleString()}
+                          {formatThaiTimeDate(log.createdAt)}
                         </td>
                         <td className="py-2.5 pr-4">
                           <div className="flex items-center gap-2">

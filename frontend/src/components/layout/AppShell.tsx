@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { ClipboardCheck, KeyRound, LogOut, Menu, Search, ShieldAlert, X } from 'lucide-react';
+import { ClipboardCheck, HardDrive, KeyRound, LogOut, Menu, Search, ShieldAlert, X } from 'lucide-react';
 import {
   DeviceCategoryTechIcon,
   TechAuditIcon,
@@ -28,6 +28,10 @@ import { ChangePasswordModal } from '@/components/auth/ChangePasswordModal';
 
 function RunbookMenuIcon({ className = 'w-5 h-5' }: { className?: string }) {
   return <ClipboardCheck className={className} />;
+}
+
+function NasMonitorMenuIcon({ className = 'w-5 h-5' }: { className?: string }) {
+  return <HardDrive className={className} />;
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -105,12 +109,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const isSuperAdmin = user.roleCode === 'SUPER_ADMIN';
   const isSiteAdmin = user.roleCode === 'SITE_ADMIN';
+  const isNetworkEngineer = user.roleCode === 'NETWORK_ENGINEER';
   const isIpViewer = user.roleCode === 'IP_VIEWER';
+  const canAccessNasMonitor =
+    isSuperAdmin ||
+    user.sitePermissions.some(
+      (p) =>
+        p.canViewNasMonitor === true ||
+        (p.canViewNasMonitor == null && (isSiteAdmin || isNetworkEngineer)),
+    );
 
   const navItems = [
     { href: '/', label: t('nav.dashboard'), icon: TechDashboardIcon, show: true },
     { href: '/sites', label: t('nav.sites'), icon: TechSiteNodeIcon, show: true },
     { href: '/inventory', label: t('nav.inventory'), icon: TechDeviceAllIcon, show: true },
+    { href: '/nas-monitor', label: t('nav.nasMonitor'), icon: NasMonitorMenuIcon, show: canAccessNasMonitor },
     { href: '/ipam', label: t('nav.ipam'), icon: TechIpamIcon, show: true },
     { href: '/diagrams', label: t('nav.diagrams'), icon: TechTopologyIcon, show: true },
     { href: '/documents', label: t('nav.documents'), icon: TechDocumentIcon, show: true },

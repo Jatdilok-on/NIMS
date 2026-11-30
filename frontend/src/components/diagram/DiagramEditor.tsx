@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { formatThaiTimeDate } from '@/lib/dateFormat';
 import {
   addEdge,
   Background,
@@ -2036,7 +2037,7 @@ function InnerDiagramEditor({
                               : 'Monitoring active'}
                           </span>
                           {effectiveLastPing && (
-                            <span>{new Date(effectiveLastPing).toLocaleTimeString()}</span>
+                            <span>{formatThaiTimeDate(effectiveLastPing)}</span>
                           )}
                         </div>
                       )}
@@ -2596,7 +2597,7 @@ function InnerDiagramEditor({
             <div key={v.id} className="flex items-center justify-between">
               <span>
                 <strong>v{v.version}</strong> — {v.changeNote || 'Saved'} (
-                {new Date(v.createdAt).toLocaleString()})
+                {formatThaiTimeDate(v.createdAt)})
               </span>
             </div>
           ))}

@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Eye, FileText, Network, Pencil, PenTool, Plus, Trash2, Upload, X } from 'lucide-react';
 import { apiFetch, apiUploadWithProgress, ApiError, formatBytes } from '@/lib/api';
+import { formatThaiTimeDate } from '@/lib/dateFormat';
 import {
   SearchInputWithClear,
   SiteQuickPills,
@@ -326,7 +327,7 @@ export function DiagramsPanel({
                       </p>
                     )}
                     <div className="text-[11px] text-slate-400">
-                      Updated {new Date(d.updatedAt).toLocaleString()}
+                      Updated {formatThaiTimeDate(d.updatedAt)}
                       {d.fileSize ? ` • ${formatBytes(d.fileSize)}` : ''}
                     </div>
                   </div>
