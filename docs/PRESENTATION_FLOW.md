@@ -1,6 +1,6 @@
 # NIMS – ภาพรวมระบบ, สถาปัตยกรรม, โครงสร้างเซิร์ฟเวอร์ และ Flow การทำงาน
 
-**NIMS (Network Infrastructure Management System)** คือระบบบริหารจัดการโครงสร้างพื้นฐานเครือข่ายแบบรวมศูนย์ (On-Premise) ที่รวมการเก็บข้อมูลอุปกรณ์, IPAM, ผัง Network Diagram แบบโต้ตอบได้, ห้องนิรภัยรหัสผ่านแบบเข้ารหัส, เอกสารโครงการ และ **ระบบตรวจเช็กสถานะอุปกรณ์อัตโนมัติ (Site Ping Agents)** ทั้งในวง LAN เดียวกันและข้ามวง Network ไว้ในระบบเดียว
+**NIMS (Network Infrastructure Management System)** คือระบบบริหารจัดการโครงสร้างพื้นฐานเครือข่ายและเซิร์ฟเวอร์แบบรวมศูนย์ (On-Premise) ที่รวมการเก็บข้อมูลอุปกรณ์, IPAM, ผัง Network Diagram แบบโต้ตอบได้, ห้องนิรภัยรหัสผ่านแบบเข้ารหัส, เอกสารโครงการ, **ระบบตรวจเช็กสถานะอุปกรณ์ (Site Ping Agents)**, **มอนิเตอร์ทรัพยากร Server / ESXi / VM แบบ Real-time + แจ้งเตือนหลายช่องทาง**, **ตรวจสอบ Backup NAS (Read-Only)** และ **คู่มือเช็กอุปกรณ์สำหรับ IT Service (Runbook)** ไว้ในระบบเดียว
 
 ---
 
@@ -8,10 +8,12 @@
 
 | ปัญหาเดิม (Before) | โซลูชันใน NIMS (After) |
 | :--- | :--- |
-| ข้อมูลอุปกรณ์และ IP กระจัดกระจายในไฟล์ Excel / รูปภาพ / PDF | รวมศูนย์ในฐานข้อมูลเดียว พร้อมตรวจสอบ IP/MAC ซ้ำอัตโนมัติ (IPAM + Inventory 16 ประเภท) |
+| ข้อมูลอุปกรณ์และ IP กระจัดกระจายในไฟล์ Excel / รูปภาพ / PDF | รวมศูนย์ในฐานข้อมูลเดียว พร้อมตรวจสอบ IP/MAC ซ้ำอัตโนมัติ (IPAM + Inventory **17 ประเภท**) |
 | ผัง Network Diagram เป็นภาพนิ่ง ไม่รู้ว่าตัวไหนล่ม | ผัง **Interactive Network Diagram** ผูกกับ Inventory จริง แสดงไฟกระพริบ Up/Down และแสงวิ่งบนสายแบบเรียลไทม์ |
+| ไม่เห็นโหลด CPU / RAM / Disk ของ Server, ESXi, VM แบบรวมศูนย์ | **Server / ESXi / VM Resource Monitor** ดูกราฟ Real-time LIVE, เก็บ Log + CSV และแจ้งเตือนเข้า **Telegram / Discord / LINE / Email (SMTP)** |
+| ตรวจงาน Backup NAS ยาก เสี่ยงใช้บัญชี Admin | **NAS Backup Security Monitor (NBSM)** ทำงานแบบ 100% Offline & Read-Only (ห้ามใช้ root/admin) พร้อมตรวจความสมบูรณ์ไฟล์ด้วย SHA-256 |
 | Server กลางออกอินเทอร์เน็ตไม่ได้ และลูกค้าไม่อนุญาตให้เปิด Port Firewall | ใช้สถาปัตยกรรม **Outbound-Only Site Agent + Notebook Bridge + Cloudflare Relay** ไม่ต้องเปิด Port / Port Forward ที่ Router ลูกค้าเลย |
-| การใช้รหัสผ่านร่วมกันไม่มีประวัติตรวจสอบ | **Credentials Vault** เข้ารหัส AES-256-GCM + **RBAC 5 ระดับ** + **Audit Log** บันทึกทุกการเข้าดูและคัดลอก |
+| การใช้รหัสผ่านร่วมกันไม่มีประวัติตรวจสอบ | **Credentials Vault** เข้ารหัส AES-256-GCM + **RBAC 5 ระดับ** + **Audit Log** + **API Traffic Monitor** |
 
 ---
 
@@ -146,6 +148,29 @@ sequenceDiagram
      - สาย **Link Cable** ที่เชื่อมอุปกรณ์ที่มี Agent จะมี **แสงวิ่ง + Halo เรืองกระพริบ** (เขียวเมื่อ `UP`, แดงกระพริบถี่เมื่อ `DOWN`)
      - ตัว **Node บนผัง** และ **Device / Node Inspector** แสดงไฟกระพริบ `UP • ONLINE` / `DOWN • OFFLINE` พร้อม Latency และเวลา Ping ล่าสุด
 
+### 4.4 ระบบมอนิเตอร์ใหม่ล่าสุด (Server Resource Monitor, NAS Backup Monitor & IT Runbook)
+
+```mermaid
+flowchart LR
+    WIN["Windows Server / VM (PowerShell / Service)"] -->|"POST /api/server-monitor/ingest"| API["NIMS Server Monitor API"]
+    LIN["Linux Server / VM (Bash / systemd)"] -->|"POST /api/server-monitor/ingest"| API
+    ESXI["VMware ESXi Host (PowerCLI)"] -->|"POST /api/server-monitor/ingest"| API
+    API -->|"ประเมินเกณฑ์ Warning / Critical"| DB[("MongoDB Telemetry Logs")]
+    API -->|"Alert อัตโนมัติ (Anti-Spam Cooldown)"| CH["Telegram / Discord / LINE / Email (SMTP)"]
+    API -->|"Real-time LIVE (2s–10s) + CSV Export"| UI["หน้าเว็บ Server Monitor"]
+```
+
+1. **Server / ESXi / VM Resource Monitor (`/server-monitor`):**
+   - ติดตาม `CPU Utilization`, `RAM Usage`, `Disk Free Space / Datastores` และ `Network Adapter (%)` แบบ **Real-time LIVE** (ปรับรอบดึงข้อมูลรายเครื่องได้ตั้งแต่ `2 วินาที – 30 นาที` และกราฟ AreaChart แบบต่อเนื่อง)
+   - แท็บ **Log สถานะ Server** กรองตามเครื่อง / สถานะ (`HEALTHY`, `WARNING`, `CRITICAL`) / ช่วงเวลา และส่งออก **CSV**
+   - แจ้งเตือนครบ 4 ช่องทาง: **Telegram Bot**, **Discord Webhook**, **LINE Messaging API** และ **Email (SMTP)** (รองรับ Port `25`, `587` STARTTLS, `465` SSL/TLS)
+2. **NAS Backup Security Monitor (`/nas-monitor`):**
+   - ทำงานแบบ **100% Offline & Read-Only** (ห้ามใช้ `root`/`admin`) ตรวจงาน Backup บน SMB/UNC Share, ความจุ Storage, RAID/SMART, SHA-256 Integrity และออกรายงาน PDF/CSV/Excel
+3. **IT Service Device Check Runbook (`/runbook`):**
+   - คู่มือไล่เช็กปัญหา 4 ขั้นตอนแบบภาพเคลื่อนไหวสำหรับทีมหน้างาน (SRM, AMR, SHU, RGV, PLC, AP, Bridge) พร้อมดึง IP จริงใน Site และสร้าง Ticket ส่งต่อทีม Network ใน 1 คลิก
+4. **Searchable Dropdown & Filter ทั้งระบบ (`SearchableSelect`):**
+   - ช่องเลือก Site, อุปกรณ์, Role และตัวกรองทุกหน้าสามารถพิมพ์ค้นหาได้ทันที พร้อมแสดงจำนวนรายการที่พบ
+
 ---
 
 ## 5. ระบบความปลอดภัย (Security Architecture)
@@ -166,6 +191,8 @@ sequenceDiagram
 | **`NETWORK_ENGINEER`** | เฉพาะ Site ที่ได้รับสิทธิ์ | ✅ | ✅ *(ตาม Flag)* | ✅ *(ตาม Flag + Audit Log)* | ❌ |
 | **`VIEWER`** | เฉพาะ Site ที่ได้รับสิทธิ์ | ✅ *(ดูอย่างเดียว)* | ❌ *(บล็อกระดับ API)* | ✅ *(เฉพาะถ้าเปิด Flag ให้)* | ❌ |
 | **`IP_VIEWER`** | เฉพาะ Site ที่ได้รับสิทธิ์ | ✅ *(ดูอย่างเดียว)* | ❌ *(บล็อกระดับ API)* | 🚫 **บล็อก 100% (`403`)** | ❌ |
+
+> นอกจากสิทธิ์ราย Role แล้ว ยังสามารถเปิด-ปิดสิทธิ์เฉพาะโมดูลราย User/Site ได้ เช่น **`View NAS`** (`canViewNasMonitor`) และ **`View Server`** (`canViewServerMonitor`) รวมถึงตรวจจับสถานะผู้ใช้ **`ONLINE / OFFLINE`** แบบเรียลไทม์ในหน้า `/users`
 
 ---
 
@@ -243,11 +270,15 @@ flowchart LR
 
 ---
 
-## 10. แผนพัฒนาต่อยอดในอนาคต (Future Roadmap)
+## 10. สถานะฟีเจอร์ล่าสุด & แผนพัฒนาต่อยอด (Implemented & Future Roadmap)
 
-- **การแจ้งเตือนอัตโนมัติ (Alerting & Notifications):** ส่งแจ้งเตือนไปยัง **Email / Microsoft Teams / LINE / Webhook** ทันทีเมื่ออุปกรณ์หลักเปลี่ยนสถานะเป็น `OFFLINE`
-- **รายงานความพร้อมใช้งาน (Uptime & SLA Reports):** สรุปสถิติ % Uptime, ค่า Latency เฉลี่ย และประวัติ Down-time รายเดือนแยกตาม Site
-- **การตรวจวัดเชิงลึก (Extended Telemetry):** ต่อยอด Agent ให้ตรวจสอบ **TCP Service / HTTP Endpoint / SNMP** (CPU, Memory, Port Traffic) เพิ่มเติมจาก ICMP Ping
+- **พัฒนาแล้วเสร็จ (Implemented ✅):**
+  - **แจ้งเตือนอัตโนมัติหลายช่องทาง:** **Telegram Bot**, **Discord Webhook**, **LINE Messaging API** และ **Email (SMTP)** พร้อม Anti-Spam Cooldown
+  - **การตรวจวัดทรัพยากร Server / ESXi / VM แบบ Real-time:** เก็บค่า CPU, RAM, Disk, NIC จาก Windows / Linux / VMware ESXi พร้อมกราฟ LIVE และ Export CSV
+  - **ระบบตรวจสอบ Backup NAS (Read-Only):** ตรวจงาน Backup, Storage Health, SHA-256 และออกรายงาน PDF / Excel / CSV
+- **แผนพัฒนาต่อยอดในอนาคต (Next Roadmap):**
+  - **รายงานความพร้อมใช้งาน (Uptime & SLA Reports):** สรุปสถิติ % Uptime, ค่า Latency เฉลี่ย และประวัติ Down-time รายเดือนแยกตาม Site แบบอัตโนมัติ
+  - **ขยายการตรวจวัด SNMP เชิงลึก:** อ่าน Traffic Interface, อุณหภูมิ และสถานะ Port ของ Switch/Firewall เพิ่มเติมจาก ICMP Ping
 
 ---
 

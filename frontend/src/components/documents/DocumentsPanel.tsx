@@ -21,6 +21,7 @@ import {
 import { apiFetch, apiUploadWithProgress, ApiError, formatBytes } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { ConfirmActionModal } from '@/components/common/ConfirmActionModal';
+import { SearchableSelect } from '@/components/common/SearchableSelect';
 import {
   SearchInputWithClear,
   SiteQuickPills,
@@ -1091,17 +1092,19 @@ function EditDocumentModal({
                 <label className="block text-xs font-semibold text-slate-500 mb-1">
                   ที่อยู่ Site (ย้าย Site)
                 </label>
-                <select
+                <SearchableSelect
                   value={siteId}
-                  onChange={(e) => setSiteId(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
-                >
-                  {sites.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.siteCode} — {s.siteName}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setSiteId}
+                  clearValue=""
+                  headerTitle="เลือก Site"
+                  inputClassName="!h-10 !rounded-lg"
+                  options={sites.map((s) => ({
+                    value: s.id,
+                    badge: s.siteCode,
+                    label: s.siteName,
+                    searchText: `${s.siteCode} ${s.siteName}`,
+                  }))}
+                />
               </div>
             )}
 
@@ -1109,17 +1112,17 @@ function EditDocumentModal({
               <label className="block text-xs font-semibold text-slate-500 mb-1">
                 โฟลเดอร์เก็บไฟล์ (Folder)
               </label>
-              <select
+              <SearchableSelect
                 value={category}
-                onChange={(e) => setCategory(e.target.value as DocumentCategory)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
-              >
-                {DOC_CATEGORIES.filter((c) => c.value).map((c) => (
-                  <option key={c.value} value={c.value}>
-                    {c.label}
-                  </option>
-                ))}
-              </select>
+                onChange={(next) => setCategory(next as DocumentCategory)}
+                clearable={false}
+                headerTitle="โฟลเดอร์เก็บไฟล์"
+                inputClassName="!h-10 !rounded-lg"
+                options={DOC_CATEGORIES.filter((c) => c.value).map((c) => ({
+                  value: c.value,
+                  label: c.label,
+                }))}
+              />
             </div>
           </div>
 
@@ -1351,31 +1354,33 @@ function UploadDocumentModal({
           {!replacing && (
             <>
               {!fixedSiteId && (
-                <select
+                <SearchableSelect
                   required
                   value={siteId}
-                  onChange={(e) => setSiteId(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
-                >
-                  {sites.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.siteCode} — {s.siteName}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setSiteId}
+                  clearValue=""
+                  headerTitle="เลือก Site"
+                  inputClassName="!h-10 !rounded-lg"
+                  options={sites.map((s) => ({
+                    value: s.id,
+                    badge: s.siteCode,
+                    label: s.siteName,
+                    searchText: `${s.siteCode} ${s.siteName}`,
+                  }))}
+                />
               )}
               <div className="grid grid-cols-2 gap-3">
-                <select
+                <SearchableSelect
                   value={category}
-                  onChange={(e) => setCategory(e.target.value as DocumentCategory)}
-                  className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
-                >
-                  {DOC_CATEGORIES.filter((c) => c.value).map((c) => (
-                    <option key={c.value} value={c.value}>
-                      {c.label}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(next) => setCategory(next as DocumentCategory)}
+                  clearable={false}
+                  headerTitle="โฟลเดอร์เก็บไฟล์"
+                  inputClassName="!h-10 !rounded-lg"
+                  options={DOC_CATEGORIES.filter((c) => c.value).map((c) => ({
+                    value: c.value,
+                    label: c.label,
+                  }))}
+                />
                 <input
                   placeholder="Project Name"
                   value={projectName}

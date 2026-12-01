@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Plus, Trash2, Wrench, X } from 'lucide-react';
 import { ConfirmActionModal } from '@/components/common/ConfirmActionModal';
 import { SearchInputWithClear } from '@/components/common/SiteFilterBar';
+import { SearchableSelect } from '@/components/common/SearchableSelect';
 import { apiFetch, ApiError } from '@/lib/api';
 import { formatThaiDate } from '@/lib/dateFormat';
 import { useI18n } from '@/lib/i18n';
@@ -121,19 +122,20 @@ export function MaintenancePanel({
             className="flex-1 min-w-[220px]"
           />
           {typeOptions.length > 1 && (
-            <select
+            <SearchableSelect
               value={typeFilter}
-              onChange={(e) => setTypeFilter(e.target.value)}
-              aria-label="Filter maintenance type"
-              className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold cursor-pointer"
-            >
-              <option value="">ทุกประเภท ({records.length})</option>
-              {typeOptions.map((tp) => (
-                <option key={tp} value={tp}>
-                  {tp}
-                </option>
-              ))}
-            </select>
+              onChange={setTypeFilter}
+              clearValue=""
+              headerTitle="ประเภทซ่อมบำรุง"
+              placeholder={`ทุกประเภท (${records.length})`}
+              ariaLabel="Filter maintenance type"
+              className="min-w-[190px]"
+              inputClassName="!h-8 !rounded-lg !text-xs font-semibold"
+              options={[
+                { value: '', label: `ทุกประเภท (${records.length})` },
+                ...typeOptions.map((tp) => ({ value: tp, label: tp })),
+              ]}
+            />
           )}
         </div>
       )}
@@ -280,18 +282,21 @@ function AddMaintenanceModal({
             onChange={(e) => setTitle(e.target.value)}
             className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent"
           />
-          <select
+          <SearchableSelect
             value={maintenanceType}
-            onChange={(e) => setMaintenanceType(e.target.value)}
-            className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
-          >
-            <option value="PREVENTIVE">Preventive</option>
-            <option value="CORRECTIVE">Corrective</option>
-            <option value="FIRMWARE_UPGRADE">Firmware Upgrade</option>
-            <option value="HARDWARE_REPLACEMENT">Hardware Replacement</option>
-            <option value="INSPECTION">Inspection</option>
-            <option value="EMERGENCY">Emergency</option>
-          </select>
+            onChange={setMaintenanceType}
+            clearable={false}
+            headerTitle="ประเภทการซ่อมบำรุง"
+            inputClassName="!h-10 !rounded-lg"
+            options={[
+              { value: 'PREVENTIVE', label: 'Preventive' },
+              { value: 'CORRECTIVE', label: 'Corrective' },
+              { value: 'FIRMWARE_UPGRADE', label: 'Firmware Upgrade' },
+              { value: 'HARDWARE_REPLACEMENT', label: 'Hardware Replacement' },
+              { value: 'INSPECTION', label: 'Inspection' },
+              { value: 'EMERGENCY', label: 'Emergency' },
+            ]}
+          />
           <textarea
             required
             rows={3}

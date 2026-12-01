@@ -38,7 +38,8 @@ An on-premise web application for centralized multi-site network infrastructure 
   - Categorized document storage with file versioning and downloads, alongside maintenance/firmware upgrade logs.
 
 - **Users, RBAC, Realtime User Presence, Security & Audit / API Logs**
-  - 5 role levels (`SUPER_ADMIN`, `SITE_ADMIN`, `NETWORK_ENGINEER`, `VIEWER`, `IP_VIEWER`) with per-site module permissions (including **`View NAS`** / `canViewNasMonitor` to control access to the NAS Backup Monitor) and Bulk Assign enforced across UI and API.
+  - 5 role levels (`SUPER_ADMIN`, `SITE_ADMIN`, `NETWORK_ENGINEER`, `VIEWER`, `IP_VIEWER`) with per-site module permissions (including **`View NAS`** / `canViewNasMonitor` and **`View Server`** / `canViewServerMonitor`) and Bulk Assign enforced across UI and API.
+  - **System-Wide Searchable Dropdowns & Filters (`SearchableSelect`):** Site pickers, device selectors, role/status filters, and modal selectors across all modules support live keyword search, match counts, and one-click clear.
   - **Realtime User Presence (`/users`):** Live **`ONLINE` (blinking green)** / **`OFFLINE`** indicators per user with active session count, last active timestamp, and last known IP.
   - **Categorized Audit Logs & API Traffic Monitor (`/audit-logs`):** Category split tabs (Auth/RBAC, Device `ONLINE ↔ OFFLINE` transitions, Inventory/IPAM/Diagrams, Vault/Docs/Maint, Users/Sites/System), site filtering, readable event details, and a **Super Admin-only API Traffic Monitor** inspecting live `/api/*` requests with method/status filters and secret redaction.
   - Bulk user import via Excel/CSV and forced first-login password change.
@@ -56,6 +57,12 @@ An on-premise web application for centralized multi-site network infrastructure 
   - Automatically pings devices per site with live Up/Down LEDs, latency (`ms`), animated diagram link cables, IPAM live indicators, and automatic stale-ping reset when an agent is stopped or deleted.
   - Supports **Cross-Network** deployments using **Notebook Bridge (`agent/relay/nims-relay-bridge.mjs`) + Cloudflare Workers & D1 Relay** for air-gapped servers without opening inbound firewall ports.
   - See architecture diagrams, flows, RBAC matrix, and capacity specs in [docs/PRESENTATION_FLOW.md](docs/PRESENTATION_FLOW.md).
+
+- **Server / ESXi / VM Resource Monitor (`/server-monitor`)**
+  - Real-time **LIVE** tracking of **CPU Utilization**, **RAM Usage**, **Disk Free Space / Datastores**, and **Network Adapter (%)** with configurable screen refresh (`2s` / `3s` / `5s` / `10s`), per-host poll intervals (`2s – 30m`), and live AreaCharts.
+  - Multi-platform collectors: **Windows Server / VM** (PowerShell + background `.bat` service), **Linux Server / VM** (Bash + `systemd`), **VMware ESXi Host** (PowerCLI), and **Local Self-Monitoring**.
+  - **Server Telemetry Logs** tab with host, health (`HEALTHY`, `WARNING`, `CRITICAL`), and time-window filters (`15m`, `1h`, `24h`, `7d`) plus **CSV export**.
+  - Configurable `Warning` / `Critical` thresholds, duration/cooldown anti-spam, and multi-channel alerting via **Telegram Bot**, **Discord Webhook**, **LINE Messaging API**, and **Email (SMTP)** (Port `25`, STARTTLS `587`, SSL/TLS `465`, with per-channel test buttons).
 
 - **NAS Backup Security Monitor (NBSM `/nas-monitor`)**
   - **100% Offline & Read-Only Architecture:** Rejects `root`/`admin` accounts, never deletes/modifies backup files or snapshots on the NAS, encrypts read-only credentials with **AES-256-GCM**, and automatically authenticates Windows SMB/UNC shares (`\\IP\share`) via `net use` when running under Scheduled Tasks.

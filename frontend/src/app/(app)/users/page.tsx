@@ -22,6 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import { apiFetch, apiUploadWithProgress, ApiError } from '@/lib/api';
+import { SearchableSelect } from '@/components/common/SearchableSelect';
 import { formatThaiTimeDate } from '@/lib/dateFormat';
 import { ConfirmActionModal } from '@/components/common/ConfirmActionModal';
 import { FileDropzone } from '@/components/common/FileDropzone';
@@ -243,17 +244,16 @@ export default function UsersPage() {
           {selectedUserIds.length > 0 && (
             <>
               <div className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-xs">
-                <select
+                <SearchableSelect
                   value={bulkRoleCode}
-                  onChange={(e) => setBulkRoleCode(e.target.value as RoleCode)}
-                  className="bg-transparent font-medium py-0.5 outline-none"
-                >
-                  {ROLE_OPTIONS.map((r) => (
-                    <option key={r.code} value={r.code}>
-                      {r.label}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(next) => setBulkRoleCode(next as RoleCode)}
+                  clearable={false}
+                  showSearchIcon={false}
+                  headerTitle="กำหนด Role"
+                  className="min-w-[155px]"
+                  inputClassName="!h-7 !border-0 !bg-transparent !text-xs font-medium focus:!ring-0"
+                  options={ROLE_OPTIONS.map((r) => ({ value: r.code, label: r.label }))}
+                />
                 <button
                   onClick={handleBulkRoleChange}
                   disabled={applyingBulkRole}
@@ -300,27 +300,35 @@ export default function UsersPage() {
               className="w-full pl-9 pr-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-transparent text-xs"
             />
           </div>
-          <select
+          <SearchableSelect
             value={roleFilter}
-            onChange={(e) => setRoleFilter(e.target.value as 'ALL' | RoleCode)}
-            className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
-          >
-            <option value="ALL">{t('users.allRoles')} ({users.length})</option>
-            <option value="SUPER_ADMIN">Super Admin</option>
-            <option value="SITE_ADMIN">Site Admin</option>
-            <option value="NETWORK_ENGINEER">Network Engineer</option>
-            <option value="VIEWER">Viewer</option>
-            <option value="IP_VIEWER">IP Viewer</option>
-          </select>
-          <select
+            onChange={(next) => setRoleFilter(next as 'ALL' | RoleCode)}
+            clearValue="ALL"
+            headerTitle="กรองตาม Role"
+            className="min-w-[180px]"
+            inputClassName="!h-8 !rounded-lg !text-xs"
+            options={[
+              { value: 'ALL', label: `${t('users.allRoles')} (${users.length})` },
+              { value: 'SUPER_ADMIN', label: 'Super Admin' },
+              { value: 'SITE_ADMIN', label: 'Site Admin' },
+              { value: 'NETWORK_ENGINEER', label: 'Network Engineer' },
+              { value: 'VIEWER', label: 'Viewer' },
+              { value: 'IP_VIEWER', label: 'IP Viewer' },
+            ]}
+          />
+          <SearchableSelect
             value={presenceFilter}
-            onChange={(e) => setPresenceFilter(e.target.value as 'ALL' | 'ONLINE' | 'OFFLINE')}
-            className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
-          >
-            <option value="ALL">{t('users.allPresence')}</option>
-            <option value="ONLINE">{t('users.realtimeOnline')} ({onlineCount})</option>
-            <option value="OFFLINE">{t('users.realtimeOffline')} ({users.length - onlineCount})</option>
-          </select>
+            onChange={(next) => setPresenceFilter(next as 'ALL' | 'ONLINE' | 'OFFLINE')}
+            clearValue="ALL"
+            headerTitle="สถานะออนไลน์"
+            className="min-w-[175px]"
+            inputClassName="!h-8 !rounded-lg !text-xs"
+            options={[
+              { value: 'ALL', label: t('users.allPresence') },
+              { value: 'ONLINE', label: `${t('users.realtimeOnline')} (${onlineCount})` },
+              { value: 'OFFLINE', label: `${t('users.realtimeOffline')} (${users.length - onlineCount})` },
+            ]}
+          />
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -410,19 +418,18 @@ export default function UsersPage() {
                         {u.role.name} (You)
                       </span>
                     ) : (
-                      <select
+                      <SearchableSelect
                         value={u.role.code}
                         disabled={updatingRoleUserId === u.id}
-                        onChange={(e) => handleRoleChange(u, e.target.value as RoleCode)}
+                        onChange={(next) => handleRoleChange(u, next as RoleCode)}
+                        clearable={false}
+                        showSearchIcon={false}
                         title="Change user role"
-                        className="px-2.5 py-1 rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50/70 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 text-xs font-semibold cursor-pointer disabled:opacity-50"
-                      >
-                        {ROLE_OPTIONS.map((r) => (
-                          <option key={r.code} value={r.code}>
-                            {r.label}
-                          </option>
-                        ))}
-                      </select>
+                        headerTitle="เปลี่ยน Role"
+                        className="min-w-[155px]"
+                        inputClassName="!h-7 !rounded-lg !text-xs font-semibold"
+                        options={ROLE_OPTIONS.map((r) => ({ value: r.code, label: r.label }))}
+                      />
                     )}
                   </td>
                   <td className="px-4 py-3 text-xs">
@@ -662,6 +669,7 @@ function buildDefaultSitePermission(siteId: string, roleCode: RoleCode): SitePer
     canViewMaintenance: true,
     canEditMaintenance: !isIpViewer && canEdit,
     canViewNasMonitor: !isIpViewer && canEdit,
+    canViewServerMonitor: !isIpViewer && canEdit,
     canManageSite: !isIpViewer && isSiteAdmin,
   };
 }
@@ -739,17 +747,20 @@ function CreateUserModal({
 
           <div>
             <label className="block text-xs font-semibold text-slate-500 mb-1">Role</label>
-            <select
+            <SearchableSelect
               value={roleCode}
-              onChange={(e) => setRoleCode(e.target.value as RoleCode)}
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
-            >
-              <option value="SUPER_ADMIN">Super Admin</option>
-              <option value="SITE_ADMIN">Site Admin</option>
-              <option value="NETWORK_ENGINEER">Network Engineer</option>
-              <option value="VIEWER">Viewer (Read-only)</option>
-              <option value="IP_VIEWER">IP Viewer (Restricted — No Credentials)</option>
-            </select>
+              onChange={(next) => setRoleCode(next as RoleCode)}
+              clearable={false}
+              headerTitle="เลือก Role"
+              inputClassName="!h-10 !rounded-lg"
+              options={[
+                { value: 'SUPER_ADMIN', label: 'Super Admin' },
+                { value: 'SITE_ADMIN', label: 'Site Admin' },
+                { value: 'NETWORK_ENGINEER', label: 'Network Engineer' },
+                { value: 'VIEWER', label: 'Viewer (Read-only)' },
+                { value: 'IP_VIEWER', label: 'IP Viewer (Restricted — No Credentials)' },
+              ]}
+            />
           </div>
 
           {roleCode !== 'SUPER_ADMIN' && (() => {
@@ -881,6 +892,7 @@ function buildPresetSitePermission(
     canViewMaintenance: true,
     canEditMaintenance: isEng || isFull,
     canViewNasMonitor: isEng || isFull,
+    canViewServerMonitor: isEng || isFull,
     canManageSite: isFull,
   };
   return sanitizePermissionForUi(base, roleCode);
@@ -1098,6 +1110,7 @@ function SitePermissionsModal({
     { key: 'canViewCredentials', label: 'View Creds' },
     { key: 'canEditCredentials', label: 'Edit Creds' },
     { key: 'canViewNasMonitor', label: 'View NAS' },
+    { key: 'canViewServerMonitor', label: 'View Server' },
   ];
 
   const currentIdx = primaryUser ? allUsers.findIndex((u) => u.id === primaryUser.id) : -1;
@@ -1241,18 +1254,25 @@ function SitePermissionsModal({
               <Copy className="h-3.5 w-3.5 text-blue-600" />
               Copy from:
             </span>
-            <select
+            <SearchableSelect
               value={copySourceUserId}
-              onChange={(e) => setCopySourceUserId(e.target.value)}
-              className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 max-w-[220px]"
-            >
-              <option value="">-- Select template user --</option>
-              {copyCandidates.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.fullName} (@{u.username} • {u.sitePermissions.length} sites)
-                </option>
-              ))}
-            </select>
+              onChange={setCopySourceUserId}
+              clearValue=""
+              headerTitle="คัดลอกสิทธิ์จากผู้ใช้"
+              placeholder="-- Select template user --"
+              className="min-w-[230px]"
+              inputClassName="!h-8 !rounded-lg !text-xs"
+              options={[
+                { value: '', label: '-- Select template user --' },
+                ...copyCandidates.map((u) => ({
+                  value: u.id,
+                  badge: `@${u.username}`,
+                  label: u.fullName,
+                  meta: `${u.sitePermissions.length} sites`,
+                  searchText: `${u.fullName} ${u.username}`,
+                })),
+              ]}
+            />
             <button
               type="button"
               disabled={!copySourceUserId || bulkMode === 'remove'}
@@ -1612,18 +1632,15 @@ function EditUserModal({
 
           <div>
             <label className="block text-xs font-semibold text-slate-500 mb-1">Role</label>
-            <select
+            <SearchableSelect
               value={roleCode}
               disabled={isSelf}
-              onChange={(e) => setRoleCode(e.target.value as RoleCode)}
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 disabled:opacity-60"
-            >
-              {ROLE_OPTIONS.map((r) => (
-                <option key={r.code} value={r.code}>
-                  {r.label}
-                </option>
-              ))}
-            </select>
+              onChange={(next) => setRoleCode(next as RoleCode)}
+              clearable={false}
+              headerTitle="เลือก Role"
+              inputClassName="!h-10 !rounded-lg"
+              options={ROLE_OPTIONS.map((r) => ({ value: r.code, label: r.label }))}
+            />
             {isSelf && (
               <p className="text-[11px] text-slate-400 mt-1">
                 You cannot change your own Super Admin role.
@@ -1887,17 +1904,14 @@ function ImportUsersModal({
                   <label className="block text-xs font-semibold text-slate-500 mb-1">
                     Default Role (when Role column is blank)
                   </label>
-                  <select
+                  <SearchableSelect
                     value={defaultRoleCode}
-                    onChange={(e) => setDefaultRoleCode(e.target.value as RoleCode)}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
-                  >
-                    {ROLE_OPTIONS.map((r) => (
-                      <option key={r.code} value={r.code}>
-                        {r.label}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(next) => setDefaultRoleCode(next as RoleCode)}
+                    clearable={false}
+                    headerTitle="Default Role"
+                    inputClassName="!h-10 !rounded-lg"
+                    options={ROLE_OPTIONS.map((r) => ({ value: r.code, label: r.label }))}
+                  />
                 </div>
 
                 <div>
@@ -1959,22 +1973,24 @@ function ImportUsersModal({
                   </div>
                   <div className="flex items-center gap-2 text-xs">
                     <span>Set All Rows Role:</span>
-                    <select
-                      defaultValue=""
-                      onChange={(e) => {
-                        if (!e.target.value) return;
-                        const next = e.target.value as RoleCode;
-                        setRowRoles(previewRows.map(() => next));
+                    <SearchableSelect
+                      value=""
+                      onChange={(next) => {
+                        if (!next) return;
+                        const typed = next as RoleCode;
+                        setRowRoles(previewRows.map(() => typed));
                       }}
-                      className="px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
-                    >
-                      <option value="">-- Change all --</option>
-                      {ROLE_OPTIONS.map((r) => (
-                        <option key={r.code} value={r.code}>
-                          {r.label}
-                        </option>
-                      ))}
-                    </select>
+                      clearable={false}
+                      showSearchIcon={false}
+                      placeholder="-- Change all --"
+                      headerTitle="เปลี่ยน Role ทุกแถว"
+                      className="min-w-[160px]"
+                      inputClassName="!h-7 !rounded !text-xs"
+                      options={[
+                        { value: '', label: '-- Change all --' },
+                        ...ROLE_OPTIONS.map((r) => ({ value: r.code, label: r.label })),
+                      ]}
+                    />
                   </div>
                 </div>
 
@@ -1984,10 +2000,9 @@ function ImportUsersModal({
                       <span className="font-mono bg-white dark:bg-slate-900 px-2 py-1 rounded border border-slate-200 dark:border-slate-700 truncate w-1/2">
                         {h}
                       </span>
-                      <select
+                      <SearchableSelect
                         value={columnMapping[h] || ''}
-                        onChange={(e) => {
-                          const nextTarget = e.target.value;
+                        onChange={(nextTarget) => {
                           setColumnMapping((prev) => ({ ...prev, [h]: nextTarget }));
                           if (nextTarget === 'roleCode') {
                             setRowRoles(
@@ -1995,14 +2010,16 @@ function ImportUsersModal({
                             );
                           }
                         }}
-                        className="w-1/2 px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
-                      >
-                        {USER_TARGET_FIELDS.map((tf) => (
-                          <option key={tf.value} value={tf.value}>
-                            {tf.label}
-                          </option>
-                        ))}
-                      </select>
+                        clearValue=""
+                        showSearchIcon={false}
+                        headerTitle="Map Column"
+                        className="w-1/2"
+                        inputClassName="!h-7 !rounded !text-xs"
+                        options={USER_TARGET_FIELDS.map((tf) => ({
+                          value: tf.value,
+                          label: tf.label,
+                        }))}
+                      />
                     </div>
                   ))}
                 </div>
@@ -2029,22 +2046,24 @@ function ImportUsersModal({
                       <tr key={r.rowNumber}>
                         <td className="px-3 py-2">{r.rowNumber}</td>
                         <td className="px-3 py-2">
-                          <select
+                          <SearchableSelect
                             value={rowRoles[idx] || defaultRoleCode}
-                            onChange={(e) => {
-                              const nextRole = e.target.value as RoleCode;
+                            onChange={(next) => {
+                              const nextRole = next as RoleCode;
                               setRowRoles((prev) =>
                                 prev.map((cur, j) => (j === idx ? nextRole : cur)),
                               );
                             }}
-                            className="px-2 py-1 rounded border border-blue-200 dark:border-blue-800 bg-blue-50/50 dark:bg-blue-950/40 font-semibold text-blue-700 dark:text-blue-300"
-                          >
-                            {ROLE_OPTIONS.map((opt) => (
-                              <option key={opt.code} value={opt.code}>
-                                {opt.code}
-                              </option>
-                            ))}
-                          </select>
+                            clearable={false}
+                            showSearchIcon={false}
+                            headerTitle="Role"
+                            className="min-w-[140px]"
+                            inputClassName="!h-7 !rounded !text-xs font-semibold"
+                            options={ROLE_OPTIONS.map((opt) => ({
+                              value: opt.code,
+                              label: opt.code,
+                            }))}
+                          />
                         </td>
                         <td className="px-3 py-2 font-mono">{r.resolvedSiteCount ?? 0}</td>
                         <td className="px-3 py-2">

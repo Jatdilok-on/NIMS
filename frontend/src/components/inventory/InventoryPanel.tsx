@@ -21,6 +21,7 @@ import { getDeviceLedClass, isDeviceAgentLive } from '@/lib/deviceTelemetry';
 import { Device, DeviceCategory, DeviceStatus, Site } from '@/lib/types';
 import { DeviceCategoryTechIcon, TechDeviceAllIcon } from '@/components/icons/TechIcons';
 import { SearchInputWithClear, SiteQuickPills } from '@/components/common/SiteFilterBar';
+import { SearchableSelect } from '@/components/common/SearchableSelect';
 import { ImportWizardModal } from './ImportWizardModal';
 
 interface InventoryPanelProps {
@@ -440,21 +441,26 @@ export function InventoryPanel({
             className="lg:col-span-2"
           />
           {!fixedSiteId && (
-            <select
+            <SearchableSelect
               value={siteFilter}
-              onChange={(e) => {
-                setSiteFilter(e.target.value);
+              onChange={(next) => {
+                setSiteFilter(next);
                 setPage(1);
               }}
-              className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm cursor-pointer"
-            >
-              <option value="">{t('common.allSites')}</option>
-              {sites.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.siteCode} — {s.siteName}
-                </option>
-              ))}
-            </select>
+              clearValue=""
+              headerTitle="เลือก Site"
+              placeholder={t('common.allSites')}
+              inputClassName="!h-9 !rounded-lg !text-sm"
+              options={[
+                { value: '', label: t('common.allSites') },
+                ...sites.map((s) => ({
+                  value: s.id,
+                  badge: s.siteCode,
+                  label: s.siteName,
+                  searchText: `${s.siteCode} ${s.siteName}`,
+                })),
+              ]}
+            />
           )}
           <input
             type="text"
@@ -477,20 +483,25 @@ export function InventoryPanel({
             className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-transparent text-sm"
           />
           <div className="flex items-center gap-1.5">
-            <select
+            <SearchableSelect
               value={statusFilter}
-              onChange={(e) => {
-                setStatusFilter(e.target.value);
+              onChange={(next) => {
+                setStatusFilter(next);
                 setPage(1);
               }}
-              className="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm cursor-pointer"
-            >
-              <option value="">All Status</option>
-              <option value="ONLINE">Online</option>
-              <option value="OFFLINE">Offline</option>
-              <option value="MAINTENANCE">Maintenance</option>
-              <option value="UNKNOWN">Unknown</option>
-            </select>
+              clearValue=""
+              headerTitle="สถานะอุปกรณ์"
+              placeholder="All Status"
+              className="flex-1"
+              inputClassName="!h-9 !rounded-lg !text-sm"
+              options={[
+                { value: '', label: 'All Status' },
+                { value: 'ONLINE', label: 'Online' },
+                { value: 'OFFLINE', label: 'Offline' },
+                { value: 'MAINTENANCE', label: 'Maintenance' },
+                { value: 'UNKNOWN', label: 'Unknown' },
+              ]}
+            />
             {(search || (!fixedSiteId && siteFilter) || categoryFilter || statusFilter || vlanFilter || locationFilter) && (
               <button
                 type="button"
@@ -534,17 +545,19 @@ export function InventoryPanel({
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <div className="inline-flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1">
-              <select
+              <SearchableSelect
                 value={bulkCategory}
-                onChange={(e) => setBulkCategory(e.target.value as DeviceCategory)}
-                className="bg-transparent font-medium outline-none"
-              >
-                {Object.entries(CATEGORY_LABELS).map(([k, label]) => (
-                  <option key={k} value={k}>
-                    {label}
-                  </option>
-                ))}
-              </select>
+                onChange={(next) => setBulkCategory(next as DeviceCategory)}
+                clearable={false}
+                showSearchIcon={false}
+                headerTitle="Device Type"
+                className="min-w-[140px]"
+                inputClassName="!h-7 !border-0 !bg-transparent !text-xs font-medium focus:!ring-0"
+                options={Object.entries(CATEGORY_LABELS).map(([k, label]) => ({
+                  value: k,
+                  label,
+                }))}
+              />
               <button
                 type="button"
                 disabled={applyingBulk}
@@ -556,16 +569,21 @@ export function InventoryPanel({
             </div>
 
             <div className="inline-flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1">
-              <select
+              <SearchableSelect
                 value={bulkStatus}
-                onChange={(e) => setBulkStatus(e.target.value as DeviceStatus)}
-                className="bg-transparent font-medium outline-none"
-              >
-                <option value="ONLINE">ONLINE</option>
-                <option value="OFFLINE">OFFLINE</option>
-                <option value="MAINTENANCE">MAINTENANCE</option>
-                <option value="UNKNOWN">UNKNOWN</option>
-              </select>
+                onChange={(next) => setBulkStatus(next as DeviceStatus)}
+                clearable={false}
+                showSearchIcon={false}
+                headerTitle="Status"
+                className="min-w-[125px]"
+                inputClassName="!h-7 !border-0 !bg-transparent !text-xs font-medium focus:!ring-0"
+                options={[
+                  { value: 'ONLINE', label: 'ONLINE' },
+                  { value: 'OFFLINE', label: 'OFFLINE' },
+                  { value: 'MAINTENANCE', label: 'MAINTENANCE' },
+                  { value: 'UNKNOWN', label: 'UNKNOWN' },
+                ]}
+              />
               <button
                 type="button"
                 disabled={applyingBulk}
@@ -822,19 +840,24 @@ export function InventoryPanel({
           </span>
           <div className="inline-flex items-center gap-1.5">
             <span>Rows / Page:</span>
-            <select
+            <SearchableSelect
               value={pageSize}
-              onChange={(e) => {
-                setPageSize(e.target.value as '20' | '50' | '100' | 'all');
+              onChange={(next) => {
+                setPageSize(next as '20' | '50' | '100' | 'all');
                 setPage(1);
               }}
-              className="px-2 py-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
-            >
-              <option value="20">20</option>
-              <option value="50">50</option>
-              <option value="100">100</option>
-              <option value="all">All ({total})</option>
-            </select>
+              clearable={false}
+              showSearchIcon={false}
+              headerTitle="Rows / Page"
+              className="min-w-[110px]"
+              inputClassName="!h-7 !rounded !text-xs font-semibold"
+              options={[
+                { value: '20', label: '20' },
+                { value: '50', label: '50' },
+                { value: '100', label: '100' },
+                { value: 'all', label: `All (${total})` },
+              ]}
+            />
             {pageSize !== 'all' && total > Number(pageSize) && (
               <button
                 type="button"
@@ -1264,47 +1287,52 @@ function DeviceFormModal({
             {!fixedSiteId && (
               <div>
                 <label className="block text-xs font-semibold text-slate-500 mb-1">Site *</label>
-                <select
+                <SearchableSelect
                   required
                   disabled={Boolean(editing)}
                   value={siteId}
-                  onChange={(e) => setSiteId(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
-                >
-                  {sites.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.siteCode} — {s.siteName}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setSiteId}
+                  clearValue=""
+                  headerTitle="เลือก Site"
+                  inputClassName="!h-10 !rounded-lg"
+                  options={sites.map((s) => ({
+                    value: s.id,
+                    badge: s.siteCode,
+                    label: s.siteName,
+                    searchText: `${s.siteCode} ${s.siteName}`,
+                  }))}
+                />
               </div>
             )}
 
             <div>
               <label className="block text-xs font-semibold text-slate-500 mb-1">Device Type *</label>
-              <select
+              <SearchableSelect
                 value={category}
-                onChange={(e) => setCategory(e.target.value as DeviceCategory)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
-              >
-                <option value="SWITCH">Switch</option>
-                <option value="ACCESS_POINT">Access Point</option>
-                <option value="AP_CLIENT">AP Client / Wireless Bridge</option>
-                <option value="WLC">Wireless Controller (WLC)</option>
-                <option value="SERVER">Server</option>
-                <option value="PLC">PLC / Industrial Controller</option>
-                <option value="ESXI">ESXi / Hypervisor Host</option>
-                <option value="VM">Virtual Machine (VM)</option>
-                <option value="NAS">NAS / Network Storage</option>
-                <option value="UPS">UPS / Backup Power</option>
-                <option value="IP_CAM">IP Camera (CCTV)</option>
-                <option value="PC">PC / Workstation</option>
-                <option value="NVR">NVR Recorder</option>
-                <option value="TV">TV / Display</option>
-                <option value="PRINTER">Printer</option>
-                <option value="BARCODE">Barcode Scanner</option>
-                <option value="HANDHELD">Handheld Terminal / PDA</option>
-              </select>
+                onChange={(next) => setCategory(next as DeviceCategory)}
+                clearable={false}
+                headerTitle="Device Type"
+                inputClassName="!h-10 !rounded-lg"
+                options={[
+                  { value: 'SWITCH', label: 'Switch' },
+                  { value: 'ACCESS_POINT', label: 'Access Point' },
+                  { value: 'AP_CLIENT', label: 'AP Client / Wireless Bridge' },
+                  { value: 'WLC', label: 'Wireless Controller (WLC)' },
+                  { value: 'SERVER', label: 'Server' },
+                  { value: 'PLC', label: 'PLC / Industrial Controller' },
+                  { value: 'ESXI', label: 'ESXi / Hypervisor Host' },
+                  { value: 'VM', label: 'Virtual Machine (VM)' },
+                  { value: 'NAS', label: 'NAS / Network Storage' },
+                  { value: 'UPS', label: 'UPS / Backup Power' },
+                  { value: 'IP_CAM', label: 'IP Camera (CCTV)' },
+                  { value: 'PC', label: 'PC / Workstation' },
+                  { value: 'NVR', label: 'NVR Recorder' },
+                  { value: 'TV', label: 'TV / Display' },
+                  { value: 'PRINTER', label: 'Printer' },
+                  { value: 'BARCODE', label: 'Barcode Scanner' },
+                  { value: 'HANDHELD', label: 'Handheld Terminal / PDA' },
+                ]}
+              />
             </div>
 
             <div>
@@ -1406,16 +1434,19 @@ function DeviceFormModal({
 
             <div>
               <label className="block text-xs font-semibold text-slate-500 mb-1">Status</label>
-              <select
+              <SearchableSelect
                 value={status}
-                onChange={(e) => setStatus(e.target.value as DeviceStatus)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
-              >
-                <option value="UNKNOWN">Unknown</option>
-                <option value="MAINTENANCE">Maintenance</option>
-                <option value="ONLINE">Online (Agent Ping)</option>
-                <option value="OFFLINE">Offline (Agent Ping)</option>
-              </select>
+                onChange={(next) => setStatus(next as DeviceStatus)}
+                clearable={false}
+                headerTitle="Device Status"
+                inputClassName="!h-10 !rounded-lg"
+                options={[
+                  { value: 'UNKNOWN', label: 'Unknown' },
+                  { value: 'MAINTENANCE', label: 'Maintenance' },
+                  { value: 'ONLINE', label: 'Online (Agent Ping)' },
+                  { value: 'OFFLINE', label: 'Offline (Agent Ping)' },
+                ]}
+              />
             </div>
 
             <div>

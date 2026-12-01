@@ -16,6 +16,7 @@ import {
   stripFileExtension,
 } from '@/components/common/FileDropzone';
 import { ConfirmActionModal } from '@/components/common/ConfirmActionModal';
+import { SearchableSelect } from '@/components/common/SearchableSelect';
 import { Device, DiagramItem, Site } from '@/lib/types';
 import {
   DiagramViewer,
@@ -221,16 +222,20 @@ export function DiagramsPanel({
             className="min-w-[200px]"
           />
         )}
-        <select
+        <SearchableSelect
           value={kindFilter}
-          onChange={(e) => setKindFilter(e.target.value as 'ALL' | 'EDITOR' | 'UPLOADED')}
-          aria-label="Filter diagram type"
-          className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold cursor-pointer"
-        >
-          <option value="ALL">ทุกประเภท ({diagrams.length})</option>
-          <option value="EDITOR">{t('diagrams.webEditor')}</option>
-          <option value="UPLOADED">{t('diagrams.uploaded')}</option>
-        </select>
+          onChange={(next) => setKindFilter(next as 'ALL' | 'EDITOR' | 'UPLOADED')}
+          clearValue="ALL"
+          headerTitle="ประเภท Diagram"
+          ariaLabel="Filter diagram type"
+          className="min-w-[180px]"
+          inputClassName="!h-8 !rounded-lg !text-xs font-semibold"
+          options={[
+            { value: 'ALL', label: `ทุกประเภท (${diagrams.length})` },
+            { value: 'EDITOR', label: t('diagrams.webEditor') },
+            { value: 'UPLOADED', label: t('diagrams.uploaded') },
+          ]}
+        />
       </div>
 
       {!fixedSiteId && (
@@ -526,18 +531,20 @@ function CreateEditorModal({
         </div>
         <form onSubmit={handleCreate} className="space-y-3 text-sm">
           {!fixedSiteId && (
-            <select
+            <SearchableSelect
               required
               value={siteId}
-              onChange={(e) => setSiteId(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
-            >
-              {sites.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.siteCode} — {s.siteName}
-                </option>
-              ))}
-            </select>
+              onChange={setSiteId}
+              clearValue=""
+              headerTitle="เลือก Site"
+              inputClassName="!h-10 !rounded-lg"
+              options={sites.map((s) => ({
+                value: s.id,
+                badge: s.siteCode,
+                label: s.siteName,
+                searchText: `${s.siteCode} ${s.siteName}`,
+              }))}
+            />
           )}
           <input
             required
@@ -676,18 +683,20 @@ function UploadDiagramModal({
         </div>
         <form onSubmit={handleUpload} className="space-y-3 text-sm">
           {!fixedSiteId && (
-            <select
+            <SearchableSelect
               required
               value={siteId}
-              onChange={(e) => setSiteId(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
-            >
-              {sites.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.siteCode} — {s.siteName}
-                </option>
-              ))}
-            </select>
+              onChange={setSiteId}
+              clearValue=""
+              headerTitle="เลือก Site"
+              inputClassName="!h-10 !rounded-lg"
+              options={sites.map((s) => ({
+                value: s.id,
+                badge: s.siteCode,
+                label: s.siteName,
+                searchText: `${s.siteCode} ${s.siteName}`,
+              }))}
+            />
           )}
 
           <FileDropzone

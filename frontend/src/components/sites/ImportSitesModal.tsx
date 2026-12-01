@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { AlertCircle, CheckCircle2, FileSpreadsheet, Upload, X } from 'lucide-react';
 import { apiFetch, apiUploadWithProgress, ApiError } from '@/lib/api';
 import { FileDropzone } from '@/components/common/FileDropzone';
+import { SearchableSelect } from '@/components/common/SearchableSelect';
 
 interface SitePreviewRow {
   rowNumber: number;
@@ -204,19 +205,21 @@ export function ImportSitesModal({
                         {h}
                       </span>
                       <span className="text-slate-400">→</span>
-                      <select
+                      <SearchableSelect
                         value={columnMapping[h] || ''}
-                        onChange={(e) =>
-                          setColumnMapping((prev) => ({ ...prev, [h]: e.target.value }))
+                        onChange={(next) =>
+                          setColumnMapping((prev) => ({ ...prev, [h]: next }))
                         }
-                        className="flex-1 px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
-                      >
-                        {TARGET_SITE_FIELDS.map((tf) => (
-                          <option key={tf.value} value={tf.value}>
-                            {tf.label}
-                          </option>
-                        ))}
-                      </select>
+                        clearValue=""
+                        showSearchIcon={false}
+                        headerTitle="Map Column"
+                        className="flex-1"
+                        inputClassName="!h-7 !rounded !text-xs"
+                        options={TARGET_SITE_FIELDS.map((tf) => ({
+                          value: tf.value,
+                          label: tf.label,
+                        }))}
+                      />
                     </div>
                   ))}
                 </div>

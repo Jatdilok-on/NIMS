@@ -39,6 +39,7 @@ import {
 import { useAuth } from '@/lib/auth-context';
 import { apiFetch, ApiError } from '@/lib/api';
 import { formatThaiTimeDate } from '@/lib/dateFormat';
+import { SearchableSelect } from '@/components/common/SearchableSelect';
 import {
   NasBackupJobItem,
   NasBackupRunItem,
@@ -712,18 +713,24 @@ export function NasMonitorWorkspace() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <select
+            <SearchableSelect
               value={selectedSiteId}
-              onChange={(e) => setSelectedSiteId(e.target.value)}
-              className="h-9 rounded-xl border border-[var(--nims-border)] bg-[var(--nims-surface)] px-3 text-sm"
-            >
-              <option value="">ทุก Site ที่มีสิทธิ์</option>
-              {(dashboard?.sites || []).map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.siteCode} — {s.siteName}
-                </option>
-              ))}
-            </select>
+              onChange={setSelectedSiteId}
+              clearValue=""
+              headerTitle="เลือก Site"
+              placeholder="ทุก Site ที่มีสิทธิ์"
+              className="min-w-[210px]"
+              inputClassName="h-9 text-sm"
+              options={[
+                { value: '', label: 'ทุก Site ที่มีสิทธิ์' },
+                ...(dashboard?.sites || []).map((s) => ({
+                  value: s.id,
+                  badge: s.siteCode,
+                  label: s.siteName,
+                  searchText: `${s.siteCode} ${s.siteName}`,
+                })),
+              ]}
+            />
 
             <button
               type="button"
@@ -1033,53 +1040,65 @@ export function NasMonitorWorkspace() {
               ลงทะเบียนอุปกรณ์ NAS จากคลัง NIMS (Read-Only Monitoring)
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-3">
-              <select
+              <SearchableSelect
                 value={regDeviceId}
-                onChange={(e) => setRegDeviceId(e.target.value)}
-                className="h-9 rounded-xl border border-[var(--nims-border)] bg-[var(--nims-bg)] px-3 text-sm lg:col-span-2"
+                onChange={setRegDeviceId}
+                clearValue=""
                 required
-              >
-                <option value="">-- เลือก NAS จากคลังอุปกรณ์ NIMS --</option>
-                {unregistered.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    [{d.site.siteCode}] {d.name} ({d.managementIp || 'No IP'})
-                  </option>
-                ))}
-              </select>
+                headerTitle="เลือก NAS จากคลังอุปกรณ์ NIMS"
+                placeholder="-- พิมพ์ค้นหาชื่อ / IP / Site --"
+                className="lg:col-span-2"
+                options={unregistered.map((d) => ({
+                  value: d.id,
+                  badge: `[${d.site.siteCode}]`,
+                  label: d.name,
+                  meta: d.managementIp || 'No IP',
+                  searchText: `${d.site.siteCode} ${d.name} ${d.managementIp || ''}`,
+                }))}
+              />
 
-              <select
+              <SearchableSelect
                 value={regPlatform}
-                onChange={(e) => setRegPlatform(e.target.value as typeof regPlatform)}
-                className="h-9 rounded-xl border border-[var(--nims-border)] bg-[var(--nims-bg)] px-3 text-sm"
-              >
-                <option value="SYNOLOGY">Synology NAS</option>
-                <option value="QNAP">QNAP NAS</option>
-                <option value="LINUX_NAS">Generic Linux NAS</option>
-                <option value="RSYNC_SERVER">Rsync Backup Server</option>
-              </select>
+                onChange={(next) => setRegPlatform(next as typeof regPlatform)}
+                clearable={false}
+                showSearchIcon={false}
+                headerTitle="แพลตฟอร์ม NAS"
+                options={[
+                  { value: 'SYNOLOGY', label: 'Synology NAS' },
+                  { value: 'QNAP', label: 'QNAP NAS' },
+                  { value: 'LINUX_NAS', label: 'Generic Linux NAS' },
+                  { value: 'RSYNC_SERVER', label: 'Rsync Backup Server' },
+                ]}
+              />
 
-              <select
+              <SearchableSelect
                 value={regProtocol}
-                onChange={(e) => setRegProtocol(e.target.value as typeof regProtocol)}
-                className="h-9 rounded-xl border border-[var(--nims-border)] bg-[var(--nims-bg)] px-3 text-sm"
-              >
-                <option value="SNMPV3">SNMPv3</option>
-                <option value="SSH_RO">SSH (Read-Only)</option>
-                <option value="NAS_API_RO">NAS API (Read-Only)</option>
-                <option value="RSYNC_LOG">Rsync Logs</option>
-                <option value="SYSLOG">Syslog</option>
-                <option value="SMB_NFS_RO">SMB/NFS (Read-Only)</option>
-              </select>
+                onChange={(next) => setRegProtocol(next as typeof regProtocol)}
+                clearable={false}
+                showSearchIcon={false}
+                headerTitle="โปรโตคอล"
+                options={[
+                  { value: 'SNMPV3', label: 'SNMPv3' },
+                  { value: 'SSH_RO', label: 'SSH (Read-Only)' },
+                  { value: 'NAS_API_RO', label: 'NAS API (Read-Only)' },
+                  { value: 'RSYNC_LOG', label: 'Rsync Logs' },
+                  { value: 'SYSLOG', label: 'Syslog' },
+                  { value: 'SMB_NFS_RO', label: 'SMB/NFS (Read-Only)' },
+                ]}
+              />
 
-              <select
+              <SearchableSelect
                 value={regRole}
-                onChange={(e) => setRegRole(e.target.value as typeof regRole)}
-                className="h-9 rounded-xl border border-[var(--nims-border)] bg-[var(--nims-bg)] px-3 text-sm"
-              >
-                <option value="SOURCE">Source NAS</option>
-                <option value="DESTINATION">Destination NAS</option>
-                <option value="BOTH">Source & Destination</option>
-              </select>
+                onChange={(next) => setRegRole(next as typeof regRole)}
+                clearable={false}
+                showSearchIcon={false}
+                headerTitle="บทบาท"
+                options={[
+                  { value: 'SOURCE', label: 'Source NAS' },
+                  { value: 'DESTINATION', label: 'Destination NAS' },
+                  { value: 'BOTH', label: 'Source & Destination' },
+                ]}
+              />
 
               <input
                 type="text"
@@ -1224,43 +1243,52 @@ export function NasMonitorWorkspace() {
                 </label>
                 <label className="space-y-1">
                   <span className="text-xs text-[var(--nims-muted)]">แพลตฟอร์ม</span>
-                  <select
+                  <SearchableSelect
                     value={editPlatform}
-                    onChange={(e) => setEditPlatform(e.target.value as typeof editPlatform)}
-                    className="w-full h-9 rounded-xl border border-[var(--nims-border)] bg-[var(--nims-bg)] px-3"
-                  >
-                    <option value="SYNOLOGY">Synology NAS</option>
-                    <option value="QNAP">QNAP NAS</option>
-                    <option value="LINUX_NAS">Generic Linux NAS</option>
-                    <option value="RSYNC_SERVER">Rsync Backup Server</option>
-                  </select>
+                    onChange={(next) => setEditPlatform(next as typeof editPlatform)}
+                    clearable={false}
+                    showSearchIcon={false}
+                    headerTitle="แพลตฟอร์ม"
+                    options={[
+                      { value: 'SYNOLOGY', label: 'Synology NAS' },
+                      { value: 'QNAP', label: 'QNAP NAS' },
+                      { value: 'LINUX_NAS', label: 'Generic Linux NAS' },
+                      { value: 'RSYNC_SERVER', label: 'Rsync Backup Server' },
+                    ]}
+                  />
                 </label>
                 <label className="space-y-1">
                   <span className="text-xs text-[var(--nims-muted)]">โปรโตคอล (Read-Only)</span>
-                  <select
+                  <SearchableSelect
                     value={editProtocol}
-                    onChange={(e) => setEditProtocol(e.target.value as typeof editProtocol)}
-                    className="w-full h-9 rounded-xl border border-[var(--nims-border)] bg-[var(--nims-bg)] px-3"
-                  >
-                    <option value="SNMPV3">SNMPv3</option>
-                    <option value="SSH_RO">SSH (Read-Only)</option>
-                    <option value="NAS_API_RO">NAS API (Read-Only)</option>
-                    <option value="RSYNC_LOG">Rsync Logs</option>
-                    <option value="SYSLOG">Syslog</option>
-                    <option value="SMB_NFS_RO">SMB/NFS (Read-Only)</option>
-                  </select>
+                    onChange={(next) => setEditProtocol(next as typeof editProtocol)}
+                    clearable={false}
+                    showSearchIcon={false}
+                    headerTitle="โปรโตคอล (Read-Only)"
+                    options={[
+                      { value: 'SNMPV3', label: 'SNMPv3' },
+                      { value: 'SSH_RO', label: 'SSH (Read-Only)' },
+                      { value: 'NAS_API_RO', label: 'NAS API (Read-Only)' },
+                      { value: 'RSYNC_LOG', label: 'Rsync Logs' },
+                      { value: 'SYSLOG', label: 'Syslog' },
+                      { value: 'SMB_NFS_RO', label: 'SMB/NFS (Read-Only)' },
+                    ]}
+                  />
                 </label>
                 <label className="space-y-1">
                   <span className="text-xs text-[var(--nims-muted)]">บทบาท</span>
-                  <select
+                  <SearchableSelect
                     value={editRole}
-                    onChange={(e) => setEditRole(e.target.value as typeof editRole)}
-                    className="w-full h-9 rounded-xl border border-[var(--nims-border)] bg-[var(--nims-bg)] px-3"
-                  >
-                    <option value="SOURCE">Source NAS</option>
-                    <option value="DESTINATION">Destination NAS</option>
-                    <option value="BOTH">Source & Destination</option>
-                  </select>
+                    onChange={(next) => setEditRole(next as typeof editRole)}
+                    clearable={false}
+                    showSearchIcon={false}
+                    headerTitle="บทบาท"
+                    options={[
+                      { value: 'SOURCE', label: 'Source NAS' },
+                      { value: 'DESTINATION', label: 'Destination NAS' },
+                      { value: 'BOTH', label: 'Source & Destination' },
+                    ]}
+                  />
                 </label>
                 <label className="space-y-1">
                   <span className="text-xs text-[var(--nims-muted)]">บัญชี Read-Only</span>
@@ -1351,38 +1379,47 @@ export function NasMonitorWorkspace() {
                 placeholder="ชื่อไฟล์ (เช่น ERP_* หรือ *.zip)"
                 className="h-9 rounded-xl border border-[var(--nims-border)] bg-[var(--nims-bg)] px-3 text-sm font-mono"
               />
-              <select
+              <SearchableSelect
                 value={newJobType}
-                onChange={(e) => setNewJobType(e.target.value as typeof newJobType)}
-                className="h-9 rounded-xl border border-[var(--nims-border)] bg-[var(--nims-bg)] px-3 text-sm"
-              >
-                <option value="OTHER">Server Push / SMB Share</option>
-                <option value="RSYNC">Rsync</option>
-                <option value="HYPER_BACKUP">Synology Hyper Backup</option>
-                <option value="HBS3">QNAP HBS3</option>
-                <option value="SNAPSHOT_REPLICATION">Snapshot Replication</option>
-              </select>
-              <select
+                onChange={(next) => setNewJobType(next as typeof newJobType)}
+                clearable={false}
+                showSearchIcon={false}
+                headerTitle="ประเภท Job"
+                options={[
+                  { value: 'OTHER', label: 'Server Push / SMB Share' },
+                  { value: 'RSYNC', label: 'Rsync' },
+                  { value: 'HYPER_BACKUP', label: 'Synology Hyper Backup' },
+                  { value: 'HBS3', label: 'QNAP HBS3' },
+                  { value: 'SNAPSHOT_REPLICATION', label: 'Snapshot Replication' },
+                ]}
+              />
+              <SearchableSelect
                 value={newJobScheduleMode}
-                onChange={(e) => setNewJobScheduleMode(e.target.value as 'INTERVAL' | 'DAILY_TIME')}
-                className="h-9 rounded-xl border border-[var(--nims-border)] bg-[var(--nims-bg)] px-3 text-sm"
-              >
-                <option value="INTERVAL">เช็กตามรอบความถี่</option>
-                <option value="DAILY_TIME">เช็กตามเวลาทุกวัน (กี่โมง)</option>
-              </select>
+                onChange={(next) => setNewJobScheduleMode(next as 'INTERVAL' | 'DAILY_TIME')}
+                clearable={false}
+                showSearchIcon={false}
+                headerTitle="โหมดเวลาเช็ก"
+                options={[
+                  { value: 'INTERVAL', label: 'เช็กตามรอบความถี่' },
+                  { value: 'DAILY_TIME', label: 'เช็กตามเวลาทุกวัน (กี่โมง)' },
+                ]}
+              />
               {newJobScheduleMode === 'INTERVAL' ? (
-                <select
-                  value={newJobIntervalMin}
-                  onChange={(e) => setNewJobIntervalMin(Number(e.target.value))}
-                  className="h-9 rounded-xl border border-[var(--nims-border)] bg-[var(--nims-bg)] px-3 text-sm"
-                >
-                  <option value={5}>เช็กทุก 5 นาที</option>
-                  <option value={15}>เช็กทุก 15 นาที</option>
-                  <option value={30}>เช็กทุก 30 นาที</option>
-                  <option value={60}>เช็กทุก 1 ชั่วโมง</option>
-                  <option value={360}>เช็กทุก 6 ชั่วโมง</option>
-                  <option value={1440}>เช็กทุก 24 ชั่วโมง</option>
-                </select>
+                <SearchableSelect
+                  value={String(newJobIntervalMin)}
+                  onChange={(next) => setNewJobIntervalMin(Number(next))}
+                  clearable={false}
+                  showSearchIcon={false}
+                  headerTitle="ความถี่ในการเช็ก"
+                  options={[
+                    { value: '5', label: 'เช็กทุก 5 นาที' },
+                    { value: '15', label: 'เช็กทุก 15 นาที' },
+                    { value: '30', label: 'เช็กทุก 30 นาที' },
+                    { value: '60', label: 'เช็กทุก 1 ชั่วโมง' },
+                    { value: '360', label: 'เช็กทุก 6 ชั่วโมง' },
+                    { value: '1440', label: 'เช็กทุก 24 ชั่วโมง' },
+                  ]}
+                />
               ) : (
                 <input
                   type="time"
@@ -1575,27 +1612,33 @@ export function NasMonitorWorkspace() {
                   placeholder="Pattern ชื่อไฟล์ (เช่น *.zip)"
                   className="h-9 rounded-xl border border-[var(--nims-border)] bg-[var(--nims-bg)] px-3 font-mono"
                 />
-                <select
+                <SearchableSelect
                   value={editJobScheduleMode}
-                  onChange={(e) => setEditJobScheduleMode(e.target.value as 'INTERVAL' | 'DAILY_TIME')}
-                  className="h-9 rounded-xl border border-[var(--nims-border)] bg-[var(--nims-bg)] px-3"
-                >
-                  <option value="INTERVAL">เช็กตามรอบความถี่</option>
-                  <option value="DAILY_TIME">เช็กตามเวลาทุกวัน (กี่โมง)</option>
-                </select>
+                  onChange={(next) => setEditJobScheduleMode(next as 'INTERVAL' | 'DAILY_TIME')}
+                  clearable={false}
+                  showSearchIcon={false}
+                  headerTitle="โหมดเวลาเช็ก"
+                  options={[
+                    { value: 'INTERVAL', label: 'เช็กตามรอบความถี่' },
+                    { value: 'DAILY_TIME', label: 'เช็กตามเวลาทุกวัน (กี่โมง)' },
+                  ]}
+                />
                 {editJobScheduleMode === 'INTERVAL' ? (
-                  <select
-                    value={editJobIntervalMin}
-                    onChange={(e) => setEditJobIntervalMin(Number(e.target.value))}
-                    className="h-9 rounded-xl border border-[var(--nims-border)] bg-[var(--nims-bg)] px-3"
-                  >
-                    <option value={5}>เช็กทุก 5 นาที</option>
-                    <option value={15}>เช็กทุก 15 นาที</option>
-                    <option value={30}>เช็กทุก 30 นาที</option>
-                    <option value={60}>เช็กทุก 1 ชั่วโมง</option>
-                    <option value={360}>เช็กทุก 6 ชั่วโมง</option>
-                    <option value={1440}>เช็กทุก 24 ชั่วโมง</option>
-                  </select>
+                  <SearchableSelect
+                    value={String(editJobIntervalMin)}
+                    onChange={(next) => setEditJobIntervalMin(Number(next))}
+                    clearable={false}
+                    showSearchIcon={false}
+                    headerTitle="ความถี่ในการเช็ก"
+                    options={[
+                      { value: '5', label: 'เช็กทุก 5 นาที' },
+                      { value: '15', label: 'เช็กทุก 15 นาที' },
+                      { value: '30', label: 'เช็กทุก 30 นาที' },
+                      { value: '60', label: 'เช็กทุก 1 ชั่วโมง' },
+                      { value: '360', label: 'เช็กทุก 6 ชั่วโมง' },
+                      { value: '1440', label: 'เช็กทุก 24 ชั่วโมง' },
+                    ]}
+                  />
                 ) : (
                   <input
                     type="time"
@@ -1662,19 +1705,20 @@ export function NasMonitorWorkspace() {
             onSubmit={handleCollectStorageFromPath}
             className="rounded-2xl border border-[var(--nims-border)] bg-[var(--nims-surface)] p-5 grid grid-cols-1 md:grid-cols-4 gap-3"
           >
-            <select
+            <SearchableSelect
               value={verifyProfileId}
-              onChange={(e) => setVerifyProfileId(e.target.value)}
-              className="h-9 rounded-xl border border-[var(--nims-border)] bg-[var(--nims-bg)] px-3 text-sm"
+              onChange={setVerifyProfileId}
+              clearValue=""
               required
-            >
-              <option value="">-- เลือก NAS --</option>
-              {profiles.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.device.name} ({p.device.managementIp || '-'})
-                </option>
-              ))}
-            </select>
+              headerTitle="เลือก NAS"
+              placeholder="-- เลือก NAS --"
+              options={profiles.map((p) => ({
+                value: p.id,
+                label: p.device.name,
+                meta: p.device.managementIp || '-',
+                searchText: `${p.device.name} ${p.device.managementIp || ''}`,
+              }))}
+            />
             <input
               type="text"
               value={verifyPath}
@@ -1941,19 +1985,20 @@ export function NasMonitorWorkspace() {
             className="rounded-2xl border border-[var(--nims-border)] bg-[var(--nims-surface)] p-5 space-y-3"
           >
             <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-              <select
+              <SearchableSelect
                 value={verifyProfileId}
-                onChange={(e) => setVerifyProfileId(e.target.value)}
-                className="h-9 rounded-xl border border-[var(--nims-border)] bg-[var(--nims-bg)] px-3 text-sm"
+                onChange={setVerifyProfileId}
+                clearValue=""
                 required
-              >
-                <option value="">-- เลือก NAS ที่ต้องการตรวจสอบ --</option>
-                {profiles.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.device.name} ({p.platform})
-                  </option>
-                ))}
-              </select>
+                headerTitle="เลือก NAS ที่ต้องการตรวจสอบ"
+                placeholder="-- เลือก NAS ที่ต้องการตรวจสอบ --"
+                options={profiles.map((p) => ({
+                  value: p.id,
+                  label: p.device.name,
+                  meta: p.platform,
+                  searchText: `${p.device.name} ${p.platform}`,
+                }))}
+              />
               <input
                 type="text"
                 value={verifyPath}

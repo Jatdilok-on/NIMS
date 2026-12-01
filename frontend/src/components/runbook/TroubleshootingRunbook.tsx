@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { formatThaiTimeDate } from '@/lib/dateFormat';
+import { SearchableSelect } from '@/components/common/SearchableSelect';
 import {
   AlertTriangle,
   ArrowRight,
@@ -690,18 +691,24 @@ export function TroubleshootingRunbook() {
                   {t('runbook.liveLookupTitle')}
                 </div>
                 <div className="flex flex-wrap items-center gap-2 text-xs w-full sm:w-auto">
-                  <select
+                  <SearchableSelect
                     value={siteId}
-                    onChange={(e) => setSiteId(e.target.value)}
-                    className="w-full sm:w-auto max-w-full px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
-                  >
-                    <option value="">-- {t('runbook.siteSelect')} --</option>
-                    {sites.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.siteCode} — {s.siteName}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={setSiteId}
+                    clearValue=""
+                    headerTitle={t('runbook.siteSelect')}
+                    placeholder={`-- ${t('runbook.siteSelect')} --`}
+                    className="w-full sm:w-64"
+                    inputClassName="!h-8 !rounded-lg !text-xs"
+                    options={[
+                      { value: '', label: `-- ${t('runbook.siteSelect')} --` },
+                      ...sites.map((s) => ({
+                        value: s.id,
+                        badge: s.siteCode,
+                        label: s.siteName,
+                        searchText: `${s.siteCode} ${s.siteName}`,
+                      })),
+                    ]}
+                  />
                   {siteId && (
                     <input
                       value={lookupSearch}
@@ -1064,21 +1071,26 @@ export function TroubleshootingRunbook() {
                 <label className="block font-semibold mb-1 text-slate-600 dark:text-slate-300">
                   {t('runbook.siteSelect')}
                 </label>
-                <select
+                <SearchableSelect
                   value={siteId}
-                  onChange={(e) => {
-                    setSiteId(e.target.value);
+                  onChange={(next) => {
+                    setSiteId(next);
                     setSelectedDeviceId('');
                   }}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
-                >
-                  <option value="">-- {t('runbook.siteSelect')} --</option>
-                  {sites.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.siteCode} — {s.siteName}
-                    </option>
-                  ))}
-                </select>
+                  clearValue=""
+                  headerTitle={t('runbook.siteSelect')}
+                  placeholder={`-- ${t('runbook.siteSelect')} --`}
+                  inputClassName="!h-9 !rounded-lg !text-xs"
+                  options={[
+                    { value: '', label: `-- ${t('runbook.siteSelect')} --` },
+                    ...sites.map((s) => ({
+                      value: s.id,
+                      badge: s.siteCode,
+                      label: s.siteName,
+                      searchText: `${s.siteCode} ${s.siteName}`,
+                    })),
+                  ]}
+                />
               </div>
               {selectedDevice && (
                 <div className="sm:col-span-2 flex flex-wrap items-center gap-2 text-[11px] px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
@@ -1098,17 +1110,17 @@ export function TroubleshootingRunbook() {
                 <label className="block font-semibold mb-1 text-slate-600 dark:text-slate-300">
                   {t('runbook.deviceTypeLabel')}
                 </label>
-                <select
+                <SearchableSelect
                   value={deviceType}
-                  onChange={(e) => setDeviceType(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
-                >
-                  {guides.map((g) => (
-                    <option key={g.id} value={g.id}>
-                      {isTh ? g.thTitle : g.enTitle}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setDeviceType}
+                  clearable={false}
+                  headerTitle={t('runbook.deviceTypeLabel')}
+                  inputClassName="!h-9 !rounded-lg !text-xs"
+                  options={guides.map((g) => ({
+                    value: g.id,
+                    label: isTh ? g.thTitle : g.enTitle,
+                  }))}
+                />
               </div>
 
               {siteDevices.length > 0 && (
@@ -1116,21 +1128,26 @@ export function TroubleshootingRunbook() {
                   <label className="block font-semibold mb-1 text-slate-600 dark:text-slate-300">
                     {t('runbook.deviceSelect')}
                   </label>
-                  <select
+                  <SearchableSelect
                     value={selectedDeviceId}
-                    onChange={(e) => {
-                      setSelectedDeviceId(e.target.value);
-                      if (e.target.value) setCustomUnit('');
+                    onChange={(next) => {
+                      setSelectedDeviceId(next);
+                      if (next) setCustomUnit('');
                     }}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
-                  >
-                    <option value="">-- {t('runbook.deviceSelect')} --</option>
-                    {siteDevices.map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {d.name} ({d.managementIp || 'No IP'}) [{d.status}]
-                      </option>
-                    ))}
-                  </select>
+                    clearValue=""
+                    headerTitle={t('runbook.deviceSelect')}
+                    placeholder={`-- ${t('runbook.deviceSelect')} --`}
+                    inputClassName="!h-9 !rounded-lg !text-xs"
+                    options={[
+                      { value: '', label: `-- ${t('runbook.deviceSelect')} --` },
+                      ...siteDevices.map((d) => ({
+                        value: d.id,
+                        label: d.name,
+                        meta: `${d.managementIp || 'No IP'} • ${d.status}`,
+                        searchText: `${d.name} ${d.managementIp || ''} ${d.status}`,
+                      })),
+                    ]}
+                  />
                 </div>
               )}
 

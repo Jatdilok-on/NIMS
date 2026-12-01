@@ -18,6 +18,7 @@ export type SitePermissionFlag =
   | 'canViewMaintenance'
   | 'canEditMaintenance'
   | 'canViewNasMonitor'
+  | 'canViewServerMonitor'
   | 'canManageSite';
 
 export function hasSitePermission(
@@ -56,8 +57,13 @@ export function hasSitePermission(
     }
   }
 
-  if (flag === 'canViewNasMonitor') {
-    const raw = (perm as UserSitePermission & { canViewNasMonitor?: boolean | null }).canViewNasMonitor;
+  if (flag === 'canViewNasMonitor' || flag === 'canViewServerMonitor') {
+    const raw = (
+      perm as UserSitePermission & {
+        canViewNasMonitor?: boolean | null;
+        canViewServerMonitor?: boolean | null;
+      }
+    )[flag];
     if (raw === undefined || raw === null) {
       return (
         user.roleCode === RoleCode.SITE_ADMIN ||

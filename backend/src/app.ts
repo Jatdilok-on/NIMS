@@ -26,6 +26,7 @@ import settingsRoutes from './routes/settings.routes';
 import agentsRoutes from './routes/agents.routes';
 import runbookRoutes from './routes/runbook.routes';
 import nasMonitorRoutes from './routes/nasMonitor.routes';
+import serverMonitorRoutes from './routes/serverMonitor.routes';
 
 export function createApp() {
   const app = express();
@@ -78,6 +79,7 @@ export function createApp() {
   app.use('/api/agents', agentsRoutes);
   app.use('/api/runbook', runbookRoutes);
   app.use('/api/nas-monitor', nasMonitorRoutes);
+  app.use('/api/server-monitor', serverMonitorRoutes);
 
   app.use(errorHandler);
   return app;

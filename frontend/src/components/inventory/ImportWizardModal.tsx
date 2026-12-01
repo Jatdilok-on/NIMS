@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { AlertTriangle, CheckCircle2, Download, FileSpreadsheet, X } from 'lucide-react';
 import { apiFetch, apiUploadWithProgress, ApiError } from '@/lib/api';
 import { FileDropzone } from '@/components/common/FileDropzone';
+import { SearchableSelect } from '@/components/common/SearchableSelect';
 import { DeviceCategory, Site } from '@/lib/types';
 
 interface PreviewRow {
@@ -303,21 +304,26 @@ export function ImportWizardModal({
                       <label className="block text-xs font-semibold text-slate-500 mb-1">
                         Target Site Mode *
                       </label>
-                      <select
+                      <SearchableSelect
                         required
                         value={siteId}
-                        onChange={(e) => setSiteId(e.target.value)}
-                        className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
-                      >
-                        <option value="AUTO">
-                          Auto-Detect from File (&quot;Site&quot; Column or Filename)
-                        </option>
-                        {sites.map((s) => (
-                          <option key={s.id} value={s.id}>
-                            Fixed Site: {s.siteCode} — {s.siteName}
-                          </option>
-                        ))}
-                      </select>
+                        onChange={setSiteId}
+                        clearable={false}
+                        headerTitle="Target Site Mode"
+                        inputClassName="!h-10 !rounded-lg"
+                        options={[
+                          {
+                            value: 'AUTO',
+                            label: 'Auto-Detect from File ("Site" Column or Filename)',
+                          },
+                          ...sites.map((s) => ({
+                            value: s.id,
+                            badge: s.siteCode,
+                            label: `Fixed Site: ${s.siteName}`,
+                            searchText: `${s.siteCode} ${s.siteName}`,
+                          })),
+                        ]}
+                      />
                     </div>
 
                     {siteId === 'AUTO' && (
@@ -325,17 +331,19 @@ export function ImportWizardModal({
                         <label className="block text-xs font-semibold text-slate-500 mb-1">
                           Fallback Site (if file has no &quot;Site&quot; value)
                         </label>
-                        <select
+                        <SearchableSelect
                           value={effectiveFallbackSiteId}
-                          onChange={(e) => setFallbackSiteId(e.target.value)}
-                          className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
-                        >
-                          {sites.map((s) => (
-                            <option key={s.id} value={s.id}>
-                              {s.siteCode} — {s.siteName}
-                            </option>
-                          ))}
-                        </select>
+                          onChange={setFallbackSiteId}
+                          clearable={false}
+                          headerTitle="Fallback Site"
+                          inputClassName="!h-10 !rounded-lg"
+                          options={sites.map((s) => ({
+                            value: s.id,
+                            badge: s.siteCode,
+                            label: s.siteName,
+                            searchText: `${s.siteCode} ${s.siteName}`,
+                          }))}
+                        />
                       </div>
                     )}
                   </>
@@ -345,20 +353,23 @@ export function ImportWizardModal({
                   <label className="block text-xs font-semibold text-slate-500 mb-1">
                     Inventory Type Mode *
                   </label>
-                  <select
+                  <SearchableSelect
                     value={category}
-                    onChange={(e) => setCategory(e.target.value as 'AUTO' | DeviceCategory)}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
-                  >
-                    <option value="AUTO">
-                      Auto-Detect per Row (Use &quot;Type&quot; Column — Mixed Devices)
-                    </option>
-                    {DEVICE_CATEGORY_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        Fixed / Default: {opt.label}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(next) => setCategory(next as 'AUTO' | DeviceCategory)}
+                    clearable={false}
+                    headerTitle="Inventory Type Mode"
+                    inputClassName="!h-10 !rounded-lg"
+                    options={[
+                      {
+                        value: 'AUTO',
+                        label: 'Auto-Detect per Row (Use "Type" Column — Mixed Devices)',
+                      },
+                      ...DEVICE_CATEGORY_OPTIONS.map((opt) => ({
+                        value: opt.value,
+                        label: `Fixed / Default: ${opt.label}`,
+                      })),
+                    ]}
+                  />
                 </div>
 
                 {category === 'AUTO' && (
@@ -366,17 +377,17 @@ export function ImportWizardModal({
                     <label className="block text-xs font-semibold text-slate-500 mb-1">
                       Fallback Type (if row has no &quot;Type&quot; column)
                     </label>
-                    <select
+                    <SearchableSelect
                       value={fallbackCategory}
-                      onChange={(e) => setFallbackCategory(e.target.value as DeviceCategory)}
-                      className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
-                    >
-                      {DEVICE_CATEGORY_OPTIONS.map((opt) => (
-                        <option key={opt.value} value={opt.value}>
-                          {opt.label}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={(next) => setFallbackCategory(next as DeviceCategory)}
+                      clearable={false}
+                      headerTitle="Fallback Type"
+                      inputClassName="!h-10 !rounded-lg"
+                      options={DEVICE_CATEGORY_OPTIONS.map((opt) => ({
+                        value: opt.value,
+                        label: opt.label,
+                      }))}
+                    />
                   </div>
                 )}
               </div>
@@ -436,42 +447,53 @@ export function ImportWizardModal({
                     {!fixedSiteId && siteId === 'AUTO' && (
                       <div className="flex items-center gap-1.5">
                         <span>Set All Rows Site:</span>
-                        <select
-                          defaultValue=""
-                          onChange={(e) => {
-                            if (!e.target.value) return;
-                            const chosen = e.target.value;
+                        <SearchableSelect
+                          value=""
+                          onChange={(chosen) => {
+                            if (!chosen) return;
                             setRowSites(previewRows.map(() => chosen));
                           }}
-                          className="px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
-                        >
-                          <option value="">-- Change all --</option>
-                          {sites.map((s) => (
-                            <option key={s.id} value={s.id}>
-                              {s.siteCode} — {s.siteName}
-                            </option>
-                          ))}
-                        </select>
+                          clearable={false}
+                          showSearchIcon={false}
+                          placeholder="-- Change all --"
+                          headerTitle="กำหนด Site ทุกแถว"
+                          className="min-w-[170px]"
+                          inputClassName="!h-7 !rounded !text-xs"
+                          options={[
+                            { value: '', label: '-- Change all --' },
+                            ...sites.map((s) => ({
+                              value: s.id,
+                              badge: s.siteCode,
+                              label: s.siteName,
+                              searchText: `${s.siteCode} ${s.siteName}`,
+                            })),
+                          ]}
+                        />
                       </div>
                     )}
                     <div className="flex items-center gap-1.5">
                       <span>Set All Rows Type:</span>
-                      <select
-                        defaultValue=""
-                        onChange={(e) => {
-                          if (!e.target.value) return;
-                          const chosen = e.target.value as DeviceCategory;
+                      <SearchableSelect
+                        value=""
+                        onChange={(next) => {
+                          if (!next) return;
+                          const chosen = next as DeviceCategory;
                           setRowCategories(previewRows.map(() => chosen));
                         }}
-                        className="px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
-                      >
-                        <option value="">-- Change all --</option>
-                        {DEVICE_CATEGORY_OPTIONS.map((opt) => (
-                          <option key={opt.value} value={opt.value}>
-                            {opt.label}
-                          </option>
-                        ))}
-                      </select>
+                        clearable={false}
+                        showSearchIcon={false}
+                        placeholder="-- Change all --"
+                        headerTitle="กำหนด Type ทุกแถว"
+                        className="min-w-[170px]"
+                        inputClassName="!h-7 !rounded !text-xs"
+                        options={[
+                          { value: '', label: '-- Change all --' },
+                          ...DEVICE_CATEGORY_OPTIONS.map((opt) => ({
+                            value: opt.value,
+                            label: opt.label,
+                          })),
+                        ]}
+                      />
                     </div>
                     <div className="flex items-center gap-1.5">
                       <span>Default VLAN:</span>
@@ -490,17 +512,19 @@ export function ImportWizardModal({
                       <span className="font-mono bg-white dark:bg-slate-900 px-2 py-1 rounded border border-slate-200 dark:border-slate-700 truncate w-1/2">
                         {h}
                       </span>
-                      <select
+                      <SearchableSelect
                         value={columnMapping[h] || ''}
-                        onChange={(e) => handleColumnMappingChange(h, e.target.value)}
-                        className="w-1/2 px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
-                      >
-                        {TARGET_FIELDS.map((tf) => (
-                          <option key={tf.value} value={tf.value}>
-                            {tf.label}
-                          </option>
-                        ))}
-                      </select>
+                        onChange={(next) => handleColumnMappingChange(h, next)}
+                        clearValue=""
+                        showSearchIcon={false}
+                        headerTitle="Map Column"
+                        className="w-1/2"
+                        inputClassName="!h-7 !rounded !text-xs"
+                        options={TARGET_FIELDS.map((tf) => ({
+                          value: tf.value,
+                          label: tf.label,
+                        }))}
+                      />
                     </div>
                   ))}
                 </div>
@@ -531,23 +555,29 @@ export function ImportWizardModal({
                         {!fixedSiteId && (
                           <td className="px-3 py-2">
                             {siteId === 'AUTO' ? (
-                              <select
+                              <SearchableSelect
                                 value={rowSites[idx] || ''}
-                                onChange={(e) => {
-                                  const nextSite = e.target.value;
+                                onChange={(nextSite) => {
                                   setRowSites((prev) =>
                                     prev.map((sId, j) => (j === idx ? nextSite : sId)),
                                   );
                                 }}
-                                className="px-2 py-1 rounded border border-emerald-200 dark:border-emerald-800 bg-emerald-50/50 dark:bg-emerald-950/40 font-semibold text-emerald-700 dark:text-emerald-300"
-                              >
-                                <option value="">-- Select Site --</option>
-                                {sites.map((s) => (
-                                  <option key={s.id} value={s.id}>
-                                    {s.siteCode}
-                                  </option>
-                                ))}
-                              </select>
+                                clearValue=""
+                                showSearchIcon={false}
+                                placeholder="-- Select Site --"
+                                headerTitle="Site"
+                                className="min-w-[130px]"
+                                inputClassName="!h-7 !rounded !text-xs font-semibold"
+                                options={[
+                                  { value: '', label: '-- Select Site --' },
+                                  ...sites.map((s) => ({
+                                    value: s.id,
+                                    badge: s.siteCode,
+                                    label: s.siteName,
+                                    searchText: `${s.siteCode} ${s.siteName}`,
+                                  })),
+                                ]}
+                              />
                             ) : (
                               <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-semibold">
                                 {sites.find((s) => s.id === siteId)?.siteCode || '-'}
@@ -556,22 +586,24 @@ export function ImportWizardModal({
                           </td>
                         )}
                         <td className="px-3 py-2">
-                          <select
+                          <SearchableSelect
                             value={rowCategories[idx] || 'SWITCH'}
-                            onChange={(e) => {
-                              const nextCat = e.target.value as DeviceCategory;
+                            onChange={(next) => {
+                              const nextCat = next as DeviceCategory;
                               setRowCategories((prev) =>
                                 prev.map((c, j) => (j === idx ? nextCat : c)),
                               );
                             }}
-                            className="px-2 py-1 rounded border border-blue-200 dark:border-blue-800 bg-blue-50/50 dark:bg-blue-950/40 font-semibold text-blue-700 dark:text-blue-300"
-                          >
-                            {DEVICE_CATEGORY_OPTIONS.map((opt) => (
-                              <option key={opt.value} value={opt.value}>
-                                {opt.label}
-                              </option>
-                            ))}
-                          </select>
+                            clearable={false}
+                            showSearchIcon={false}
+                            headerTitle="Inventory Type"
+                            className="min-w-[140px]"
+                            inputClassName="!h-7 !rounded !text-xs font-semibold"
+                            options={DEVICE_CATEGORY_OPTIONS.map((opt) => ({
+                              value: opt.value,
+                              label: opt.label,
+                            }))}
+                          />
                         </td>
                         <td className="px-3 py-2">
                           <span

@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { SearchableSelect } from '@/components/common/SearchableSelect';
 import {
   Check,
   Copy,
@@ -259,49 +260,55 @@ export default function SitesPage() {
           </div>
 
           {customerOptions.length > 0 && (
-            <select
+            <SearchableSelect
               value={customerFilter}
-              onChange={(e) => setCustomerFilter(e.target.value)}
-              className="px-3 py-2 rounded-lg border border-[var(--nims-border)] bg-[var(--nims-surface)] text-xs font-medium cursor-pointer"
-            >
-              <option value="">All Customers ({customerOptions.length})</option>
-              {customerOptions.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
+              onChange={setCustomerFilter}
+              clearValue=""
+              headerTitle="Customer"
+              placeholder={`All Customers (${customerOptions.length})`}
+              className="min-w-[180px]"
+              inputClassName="!h-9 !rounded-lg !text-xs font-medium"
+              options={[
+                { value: '', label: `All Customers (${customerOptions.length})` },
+                ...customerOptions.map((c) => ({ value: c, label: c })),
+              ]}
+            />
           )}
 
           {locationOptions.length > 0 && (
-            <select
+            <SearchableSelect
               value={locationFilter}
-              onChange={(e) => setLocationFilter(e.target.value)}
-              className="px-3 py-2 rounded-lg border border-[var(--nims-border)] bg-[var(--nims-surface)] text-xs font-medium cursor-pointer"
-            >
-              <option value="">All Locations ({locationOptions.length})</option>
-              {locationOptions.map((loc) => (
-                <option key={loc} value={loc}>
-                  {loc}
-                </option>
-              ))}
-            </select>
+              onChange={setLocationFilter}
+              clearValue=""
+              headerTitle="Location"
+              placeholder={`All Locations (${locationOptions.length})`}
+              className="min-w-[180px]"
+              inputClassName="!h-9 !rounded-lg !text-xs font-medium"
+              options={[
+                { value: '', label: `All Locations (${locationOptions.length})` },
+                ...locationOptions.map((loc) => ({ value: loc, label: loc })),
+              ]}
+            />
           )}
 
-          <select
+          <SearchableSelect
             value={sortBy}
-            onChange={(e) =>
+            onChange={(next) =>
               setSortBy(
-                e.target.value as 'CODE_ASC' | 'NAME_ASC' | 'DEVICES_DESC' | 'AGENT_FIRST',
+                next as 'CODE_ASC' | 'NAME_ASC' | 'DEVICES_DESC' | 'AGENT_FIRST',
               )
             }
-            className="px-3 py-2 rounded-lg border border-[var(--nims-border)] bg-[var(--nims-surface)] text-xs font-medium cursor-pointer"
-          >
-            <option value="CODE_ASC">Sort: Site Code (A–Z)</option>
-            <option value="NAME_ASC">Sort: Site Name (A–Z)</option>
-            <option value="DEVICES_DESC">Sort: Most Devices</option>
-            <option value="AGENT_FIRST">Sort: Agent Live First</option>
-          </select>
+            clearable={false}
+            headerTitle="เรียงลำดับ"
+            className="min-w-[190px]"
+            inputClassName="!h-9 !rounded-lg !text-xs font-medium"
+            options={[
+              { value: 'CODE_ASC', label: 'Sort: Site Code (A–Z)' },
+              { value: 'NAME_ASC', label: 'Sort: Site Name (A–Z)' },
+              { value: 'DEVICES_DESC', label: 'Sort: Most Devices' },
+              { value: 'AGENT_FIRST', label: 'Sort: Agent Live First' },
+            ]}
+          />
 
           {hasActiveFilters && (
             <button

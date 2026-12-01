@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { formatThaiTimeDate } from '@/lib/dateFormat';
+import { SearchableSelect } from '@/components/common/SearchableSelect';
 import { useRouter } from 'next/navigation';
 import {
   Activity,
@@ -454,23 +455,29 @@ export default function DashboardPage() {
             </div>
 
             {/* Scope Filter */}
-            <div className="flex items-center gap-2 rounded-xl bg-slate-950/45 border border-white/15 px-3 py-1.5 backdrop-blur-sm">
+            <div className="flex items-center gap-2 rounded-xl bg-slate-950/45 border border-white/15 px-3 py-1 backdrop-blur-sm min-w-[260px]">
               <Building2 className="h-4 w-4 text-cyan-300 shrink-0" />
-              <span className="text-[11px] font-mono uppercase tracking-wider text-cyan-200/80 hidden sm:inline">
+              <span className="text-[11px] font-mono uppercase tracking-wider text-cyan-200/80 hidden sm:inline shrink-0">
                 {t('dashboard.scope')}
               </span>
-              <select
+              <SearchableSelect
                 value={selectedSiteId}
-                onChange={(e) => setSelectedSiteId(e.target.value)}
-                className="bg-transparent text-xs sm:text-sm font-semibold text-white outline-none cursor-pointer pr-2 [&>option]:bg-slate-900 [&>option]:text-white"
-              >
-                <option value="">{t('dashboard.allSites')}</option>
-                {sites.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.siteCode} — {s.siteName}
-                  </option>
-                ))}
-              </select>
+                onChange={setSelectedSiteId}
+                clearValue=""
+                headerTitle={t('dashboard.scope')}
+                placeholder={t('dashboard.allSites')}
+                className="flex-1 min-w-[180px]"
+                inputClassName="!h-7 !border-0 !bg-transparent !text-xs sm:!text-sm !font-semibold !text-white placeholder:!text-slate-300 focus:!ring-0"
+                options={[
+                  { value: '', label: t('dashboard.allSites') },
+                  ...sites.map((s) => ({
+                    value: s.id,
+                    badge: s.siteCode,
+                    label: s.siteName,
+                    searchText: `${s.siteCode} ${s.siteName}`,
+                  })),
+                ]}
+              />
             </div>
           </div>
         </div>

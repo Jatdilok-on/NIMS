@@ -16,6 +16,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { ConfirmActionModal } from '@/components/common/ConfirmActionModal';
+import { SearchableSelect } from '@/components/common/SearchableSelect';
 import { apiFetch, ApiError, formatBytes } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { useI18n } from '@/lib/i18n';
@@ -314,22 +315,19 @@ export default function SettingsAndBackupPage() {
               <label className="block text-xs font-semibold text-[var(--nims-muted)] mb-1">
                 {t('settings.defaultTheme')}
               </label>
-              <select
+              <SearchableSelect
                 value={settings.defaultTheme}
-                onChange={(e) =>
-                  setSettings({ ...settings, defaultTheme: e.target.value as ThemeId })
+                onChange={(next) =>
+                  setSettings({ ...settings, defaultTheme: next as ThemeId })
                 }
-                className="w-full px-3 py-2 rounded-lg border border-[var(--nims-border)] bg-[var(--nims-surface)]"
-              >
-                {NIMS_THEMES.map((item) => {
+                clearable={false}
+                headerTitle={t('settings.defaultTheme')}
+                inputClassName="!h-10 !rounded-lg"
+                options={NIMS_THEMES.map((item) => {
                   const key = `theme.${item.id}` as Parameters<typeof t>[0];
-                  return (
-                    <option key={item.id} value={item.id}>
-                      {t(key)}
-                    </option>
-                  );
+                  return { value: item.id, label: t(key) };
                 })}
-              </select>
+              />
             </div>
 
             <div>
@@ -358,21 +356,24 @@ export default function SettingsAndBackupPage() {
               <label className="block text-xs font-semibold text-slate-500 mb-1">
                 Scheduled Backup Frequency
               </label>
-              <select
+              <SearchableSelect
                 value={settings.backupSchedule}
-                onChange={(e) =>
+                onChange={(next) =>
                   setSettings({
                     ...settings,
-                    backupSchedule: e.target.value as SystemSettings['backupSchedule'],
+                    backupSchedule: next as SystemSettings['backupSchedule'],
                   })
                 }
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
-              >
-                <option value="NONE">Manual Only</option>
-                <option value="DAILY">Daily (02:00 AM)</option>
-                <option value="WEEKLY">Weekly (Sunday 02:00 AM)</option>
-                <option value="MONTHLY">Monthly (1st 02:00 AM)</option>
-              </select>
+                clearable={false}
+                headerTitle="Scheduled Backup Frequency"
+                inputClassName="!h-10 !rounded-lg"
+                options={[
+                  { value: 'NONE', label: 'Manual Only' },
+                  { value: 'DAILY', label: 'Daily (02:00 AM)' },
+                  { value: 'WEEKLY', label: 'Weekly (Sunday 02:00 AM)' },
+                  { value: 'MONTHLY', label: 'Monthly (1st 02:00 AM)' },
+                ]}
+              />
             </div>
 
             <div>
@@ -518,15 +519,19 @@ export default function SettingsAndBackupPage() {
 
         {/* Manual Backup Controls */}
         <div className="flex flex-wrap items-center gap-2.5 bg-slate-50 dark:bg-slate-950/50 border border-slate-200 dark:border-slate-800 rounded-xl p-3 text-xs">
-          <select
+          <SearchableSelect
             value={backupScope}
-            onChange={(e) => setBackupScope(e.target.value as 'FULL' | 'DB_ONLY')}
-            aria-label="Backup scope"
-            className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-semibold cursor-pointer"
-          >
-            <option value="FULL">Full Backup (Database + Storage Files)</option>
-            <option value="DB_ONLY">Database Only (Fast Snapshot)</option>
-          </select>
+            onChange={(next) => setBackupScope(next as 'FULL' | 'DB_ONLY')}
+            clearable={false}
+            headerTitle="Backup Scope"
+            ariaLabel="Backup scope"
+            className="min-w-[260px]"
+            inputClassName="!h-9 !rounded-lg !text-xs font-semibold"
+            options={[
+              { value: 'FULL', label: 'Full Backup (Database + Storage Files)' },
+              { value: 'DB_ONLY', label: 'Database Only (Fast Snapshot)' },
+            ]}
+          />
           <input
             type="text"
             value={backupNotes}

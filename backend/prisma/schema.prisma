@@ -242,10 +242,11 @@ model UserSitePermission {
   canDeleteDocuments Boolean  @default(false)
   canViewCredentials Boolean  @default(false)
   canEditCredentials Boolean  @default(false)
-  canViewMaintenance Boolean  @default(true)
-  canEditMaintenance Boolean  @default(false)
-  canViewNasMonitor  Boolean  @default(false)
-  canManageSite      Boolean  @default(false)
+  canViewMaintenance   Boolean  @default(true)
+  canEditMaintenance   Boolean  @default(false)
+  canViewNasMonitor    Boolean  @default(false)
+  canViewServerMonitor Boolean  @default(false)
+  canManageSite        Boolean  @default(false)
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 
@@ -391,6 +392,7 @@ model Device {
   maintenanceRecords MaintenanceRecord[]
   auditLogs          AuditLog[]
   nasMonitorProfile  NasMonitorProfile?
+  serverMonitorHost  ServerMonitorHost?
 
   @@index([siteId, category])
   @@index([siteId, managementIp])
@@ -1082,4 +1084,174 @@ model NasNotificationLog {
 
   @@index([createdAt])
   @@map("nas_notification_logs")
+}
+
+// ============================================================================
+// 11. SERVER, ESXI & VM RESOURCE MONITOR (CPU / RAM / DISK / NETWORK & ALERTS)
+// ============================================================================
+
+enum ServerPlatform {
+  WINDOWS_SERVER
+  VMWARE_ESXI
+  WINDOWS_VM
+  LINUX_VM
+  PHYSICAL_SERVER
+}
+
+enum ServerHealthState {
+  HEALTHY
+  WARNING
+  CRITICAL
+  OFFLINE
+  UNKNOWN
+}
+
+enum ServerPollMethod {
+  PUSH_AGENT
+  SELF_LOCAL
+  ESXI_API
+  SNMP
+}
+
+model ServerMonitorHost {
+  id               String            @id @default(auto()) @map("_id") @db.ObjectId
+  deviceId         String            @unique @db.ObjectId
+  siteId           String            @db.ObjectId
+  platform         ServerPlatform    @default(WINDOWS_SERVER)
+  pollMethod       ServerPollMethod  @default(PUSH_AGENT)
+  hostname         String?
+  osVersion        String?
+  tokenPrefix      String
+  tokenHash        String            @unique
+  alertMuted       Boolean           @default(false)
+  isEnabled        Boolean           @default(true)
+  pollIntervalSec  Int               @default(60)
+  cpuWarnHighSince DateTime?
+  cpuCritHighSince DateTime?
+  lastCpuPct       Float?
+  lastRamPct       Float?
+  lastRamUsedGb    Float?
+  lastRamTotalGb   Float?
+  lastDiskFreePct  Float?
+  lastDiskFreeGb   Float?
+  lastNetRxMbps    Float?
+  lastNetTxMbps    Float?
+  lastNetUtilPct   Float?
+  healthState      ServerHealthState @default(UNKNOWN)
+  lastMetricsJson  Json?
+  lastReportAt     DateTime?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  device  Device                @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  samples ServerMetricSample[]
+  alerts  ServerResourceAlert[]
+
+  @@index([siteId])
+  @@index([healthState])
+  @@map("server_monitor_hosts")
+}
+
+model ServerMetricSample {
+  id             String            @id @default(auto()) @map("_id") @db.ObjectId
+  hostId         String            @db.ObjectId
+  siteId         String            @db.ObjectId
+  cpuPct         Float
+  ramPct         Float
+  ramUsedGb      Float
+  ramTotalGb     Float
+  minDiskFreePct Float
+  minDiskFreeGb  Float
+  netRxMbps      Float             @default(0)
+  netTxMbps      Float             @default(0)
+  netUtilPct     Float             @default(0)
+  disks          Json?
+  nics           Json?
+  healthState    ServerHealthState @default(HEALTHY)
+  collectedAt    DateTime          @default(now())
+
+  host ServerMonitorHost @relation(fields: [hostId], references: [id], onDelete: Cascade)
+
+  @@index([hostId, collectedAt])
+  @@index([siteId, collectedAt])
+  @@map("server_metric_samples")
+}
+
+model ServerResourceAlert {
+  id             String   @id @default(auto()) @map("_id") @db.ObjectId
+  siteId         String   @db.ObjectId
+  hostId         String   @db.ObjectId
+  severity       String   // WARNING | CRITICAL
+  status         String   @default("OPEN") // OPEN | ACKNOWLEDGED | RESOLVED
+  metricType     String   // CPU | RAM | DISK | NIC | OFFLINE
+  title          String
+  message        String
+  currentValue   String?
+  thresholdValue String?
+  channelsSent   String[]
+  detectedAt     DateTime @default(now())
+  acknowledgedBy String?
+  acknowledgedAt DateTime?
+  resolvedBy     String?
+  resolvedAt     DateTime?
+
+  host ServerMonitorHost @relation(fields: [hostId], references: [id], onDelete: Cascade)
+
+  @@index([siteId, status])
+  @@index([hostId, metricType, detectedAt])
+  @@map("server_resource_alerts")
+}
+
+model ServerMonitorConfig {
+  id                     String   @id @default(auto()) @map("_id") @db.ObjectId
+  key                    String   @unique @default("default")
+  cpuWarningPct          Int      @default(80)
+  cpuWarningDurationMin  Int      @default(15)
+  cpuCriticalPct         Int      @default(95)
+  cpuCriticalDurationMin Int      @default(5)
+  ramWarningPct          Int      @default(85)
+  ramCriticalPct         Int      @default(95)
+  diskFreeWarningPct     Int      @default(15)
+  diskFreeWarningGb      Int      @default(50)
+  diskFreeCriticalPct    Int      @default(5)
+  diskFreeCriticalGb     Int      @default(10)
+  nicUtilWarningPct      Int      @default(80)
+  nicUtilCriticalPct     Int      @default(95)
+  alertCooldownHours     Int      @default(24)
+  telegramEnabled        Boolean  @default(false)
+  telegramBotTokenEnc    String?
+  telegramChatId         String?
+  discordEnabled         Boolean  @default(false)
+  discordWebhookUrlEnc   String?
+  lineEnabled            Boolean  @default(false)
+  lineChannelTokenEnc    String?
+  lineTargetId           String?
+  emailEnabled           Boolean  @default(false)
+  smtpHost               String?
+  smtpPort               Int      @default(587)
+  smtpSecure             Boolean  @default(false)
+  smtpUser               String?
+  smtpPassEnc            String?
+  smtpFrom               String?
+  smtpRecipients         String[] @default([])
+  updatedAt              DateTime @updatedAt
+
+  @@map("server_monitor_configs")
+}
+
+model ServerNotificationLog {
+  id             String   @id @default(auto()) @map("_id") @db.ObjectId
+  siteId         String?  @db.ObjectId
+  alertId        String?  @db.ObjectId
+  channel        String   // TELEGRAM | DISCORD | LINE | DASHBOARD
+  severity       String
+  subject        String
+  message        String
+  recipient      String?
+  deliveryStatus String   @default("SENT")
+  errorMessage   String?
+  createdAt      DateTime @default(now())
+
+  @@index([createdAt])
+  @@map("server_notification_logs")
 }

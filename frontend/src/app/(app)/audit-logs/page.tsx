@@ -9,6 +9,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
+import { SearchableSelect } from '@/components/common/SearchableSelect';
 import { formatThaiTimeDate } from '@/lib/dateFormat';
 import { useAuth } from '@/lib/auth-context';
 import { TranslationKey, useI18n } from '@/lib/i18n';
@@ -388,34 +389,43 @@ export default function AuditLogsPage() {
               placeholder={t('audit.filterUser')}
               className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-transparent text-xs"
             />
-            <select
+            <SearchableSelect
               value={siteId}
-              onChange={(e) => {
-                setSiteId(e.target.value);
+              onChange={(next) => {
+                setSiteId(next);
                 setPage(1);
               }}
-              className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
-            >
-              <option value="">{t('audit.allSites')}</option>
-              {sites.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.siteCode} — {s.siteName}
-                </option>
-              ))}
-            </select>
-            <select
+              clearValue=""
+              headerTitle={t('audit.allSites')}
+              placeholder={t('audit.allSites')}
+              inputClassName="!h-8 !rounded-lg !text-xs"
+              options={[
+                { value: '', label: t('audit.allSites') },
+                ...sites.map((s) => ({
+                  value: s.id,
+                  badge: s.siteCode,
+                  label: s.siteName,
+                  searchText: `${s.siteCode} ${s.siteName}`,
+                })),
+              ]}
+            />
+            <SearchableSelect
               value={result}
-              onChange={(e) => {
-                setResult(e.target.value);
+              onChange={(next) => {
+                setResult(next);
                 setPage(1);
               }}
-              className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
-            >
-              <option value="">{t('audit.allResults')}</option>
-              <option value="SUCCESS">SUCCESS</option>
-              <option value="DENIED">DENIED</option>
-              <option value="FAILURE">FAILURE</option>
-            </select>
+              clearValue=""
+              headerTitle={t('audit.allResults')}
+              placeholder={t('audit.allResults')}
+              inputClassName="!h-8 !rounded-lg !text-xs"
+              options={[
+                { value: '', label: t('audit.allResults') },
+                { value: 'SUCCESS', label: 'SUCCESS' },
+                { value: 'DENIED', label: 'DENIED' },
+                { value: 'FAILURE', label: 'FAILURE' },
+              ]}
+            />
             <button
               type="button"
               onClick={() => loadLogs().catch(() => {})}
@@ -562,35 +572,43 @@ export default function AuditLogsPage() {
                 placeholder={t('audit.apiSearchPlaceholder')}
                 className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-transparent text-xs"
               />
-              <select
+              <SearchableSelect
                 value={apiMethod}
-                onChange={(e) => {
-                  setApiMethod(e.target.value);
+                onChange={(next) => {
+                  setApiMethod(next);
                   setApiPage(1);
                 }}
-                className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
-              >
-                <option value="">{t('audit.apiMethodAll')}</option>
-                <option value="GET">GET</option>
-                <option value="POST">POST</option>
-                <option value="PUT">PUT</option>
-                <option value="PATCH">PATCH</option>
-                <option value="DELETE">DELETE</option>
-              </select>
-              <select
+                clearValue=""
+                headerTitle={t('audit.apiMethodAll')}
+                placeholder={t('audit.apiMethodAll')}
+                inputClassName="!h-8 !rounded-lg !text-xs"
+                options={[
+                  { value: '', label: t('audit.apiMethodAll') },
+                  { value: 'GET', label: 'GET' },
+                  { value: 'POST', label: 'POST' },
+                  { value: 'PUT', label: 'PUT' },
+                  { value: 'PATCH', label: 'PATCH' },
+                  { value: 'DELETE', label: 'DELETE' },
+                ]}
+              />
+              <SearchableSelect
                 value={apiStatusGroup}
-                onChange={(e) => {
-                  setApiStatusGroup(e.target.value);
+                onChange={(next) => {
+                  setApiStatusGroup(next);
                   setApiPage(1);
                 }}
-                className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
-              >
-                <option value="">{t('audit.apiStatusAll')}</option>
-                <option value="2xx">2xx (Success)</option>
-                <option value="3xx">3xx (Redirect/Cache)</option>
-                <option value="4xx">4xx (Client Error)</option>
-                <option value="5xx">5xx (Server Error)</option>
-              </select>
+                clearValue=""
+                headerTitle={t('audit.apiStatusAll')}
+                placeholder={t('audit.apiStatusAll')}
+                inputClassName="!h-8 !rounded-lg !text-xs"
+                options={[
+                  { value: '', label: t('audit.apiStatusAll') },
+                  { value: '2xx', label: '2xx (Success)' },
+                  { value: '3xx', label: '3xx (Redirect/Cache)' },
+                  { value: '4xx', label: '4xx (Client Error)' },
+                  { value: '5xx', label: '5xx (Server Error)' },
+                ]}
+              />
               <div className="flex items-center gap-2">
                 <button
                   type="button"

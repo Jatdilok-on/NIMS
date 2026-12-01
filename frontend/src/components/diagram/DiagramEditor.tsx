@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { formatThaiTimeDate } from '@/lib/dateFormat';
+import { SearchableSelect } from '@/components/common/SearchableSelect';
 import {
   addEdge,
   Background,
@@ -2167,24 +2168,28 @@ function InnerDiagramEditor({
                           <label className="block font-semibold text-slate-500 mb-1">
                             Border Style
                           </label>
-                          <select
+                          <SearchableSelect
                             disabled={!canEdit}
                             value={
                               nd.borderStyle ||
                               (nd.deviceType.startsWith('zone_') ? 'dashed' : 'solid')
                             }
-                            onChange={(e) =>
+                            onChange={(next) =>
                               updateSelectedNodeData({
-                                borderStyle: e.target.value as 'solid' | 'dashed' | 'dotted' | 'none',
+                                borderStyle: next as 'solid' | 'dashed' | 'dotted' | 'none',
                               })
                             }
-                            className="w-full px-2 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
-                          >
-                            <option value="dashed">Dashed (- - -)</option>
-                            <option value="solid">Solid (——)</option>
-                            <option value="dotted">Dotted (····)</option>
-                            <option value="none">No Border</option>
-                          </select>
+                            clearable={false}
+                            showSearchIcon={false}
+                            headerTitle="Border Style"
+                            inputClassName="!h-8 !rounded !text-xs"
+                            options={[
+                              { value: 'dashed', label: 'Dashed (- - -)' },
+                              { value: 'solid', label: 'Solid (——)' },
+                              { value: 'dotted', label: 'Dotted (····)' },
+                              { value: 'none', label: 'No Border' },
+                            ]}
+                          />
                         </div>
                       </div>
 
@@ -2193,22 +2198,26 @@ function InnerDiagramEditor({
                           <label className="block font-semibold text-slate-500 mb-1">
                             Label Position
                           </label>
-                          <select
+                          <SearchableSelect
                             disabled={!canEdit}
                             value={
                               nd.labelAlign ||
                               (nd.deviceType.startsWith('zone_') ? 'top-left' : 'center')
                             }
-                            onChange={(e) =>
+                            onChange={(next) =>
                               updateSelectedNodeData({
-                                labelAlign: e.target.value as 'top-left' | 'center',
+                                labelAlign: next as 'top-left' | 'center',
                               })
                             }
-                            className="w-full px-2 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
-                          >
-                            <option value="top-left">Top Left (Zone)</option>
-                            <option value="center">Center</option>
-                          </select>
+                            clearable={false}
+                            showSearchIcon={false}
+                            headerTitle="Label Position"
+                            inputClassName="!h-8 !rounded !text-xs"
+                            options={[
+                              { value: 'top-left', label: 'Top Left (Zone)' },
+                              { value: 'center', label: 'Center' },
+                            ]}
+                          />
                         </div>
 
                         <div>
@@ -2290,35 +2299,38 @@ function InnerDiagramEditor({
                             <label className="block font-semibold text-slate-500 mb-1">
                               Inventory Category
                             </label>
-                            <select
+                            <SearchableSelect
                               disabled={!canEdit}
                               value={
                                 (nd.inventoryCategory as string) ||
                                 mapIconTypeToCategory(nd.deviceType || 'switch')
                               }
-                              onChange={(e) =>
-                                updateSelectedNodeData({ inventoryCategory: e.target.value })
+                              onChange={(next) =>
+                                updateSelectedNodeData({ inventoryCategory: next })
                               }
-                              className="w-full px-2 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
-                            >
-                              <option value="SWITCH">Switch</option>
-                              <option value="ACCESS_POINT">Access Point</option>
-                              <option value="AP_CLIENT">AP Client / Bridge</option>
-                              <option value="WLC">WLC Controller</option>
-                              <option value="SERVER">Server</option>
-                              <option value="PLC">PLC</option>
-                              <option value="ESXI">ESXi Host</option>
-                              <option value="VM">Virtual Machine (VM)</option>
-                              <option value="NAS">NAS Storage</option>
-                              <option value="UPS">UPS</option>
-                              <option value="IP_CAM">IP Camera (CCTV)</option>
-                              <option value="PC">PC / Workstation</option>
-                              <option value="NVR">NVR Recorder</option>
-                              <option value="TV">TV / Display</option>
-                              <option value="PRINTER">Printer</option>
-                              <option value="BARCODE">Barcode Scanner</option>
-                              <option value="HANDHELD">Handheld Terminal / PDA</option>
-                            </select>
+                              clearable={false}
+                              headerTitle="Inventory Category"
+                              inputClassName="!h-8 !rounded !text-xs"
+                              options={[
+                                { value: 'SWITCH', label: 'Switch' },
+                                { value: 'ACCESS_POINT', label: 'Access Point' },
+                                { value: 'AP_CLIENT', label: 'AP Client / Bridge' },
+                                { value: 'WLC', label: 'WLC Controller' },
+                                { value: 'SERVER', label: 'Server' },
+                                { value: 'PLC', label: 'PLC' },
+                                { value: 'ESXI', label: 'ESXi Host' },
+                                { value: 'VM', label: 'Virtual Machine (VM)' },
+                                { value: 'NAS', label: 'NAS Storage' },
+                                { value: 'UPS', label: 'UPS' },
+                                { value: 'IP_CAM', label: 'IP Camera (CCTV)' },
+                                { value: 'PC', label: 'PC / Workstation' },
+                                { value: 'NVR', label: 'NVR Recorder' },
+                                { value: 'TV', label: 'TV / Display' },
+                                { value: 'PRINTER', label: 'Printer' },
+                                { value: 'BARCODE', label: 'Barcode Scanner' },
+                                { value: 'HANDHELD', label: 'Handheld Terminal / PDA' },
+                              ]}
+                            />
                           </div>
                           {canEdit && (
                             <>
@@ -2395,17 +2407,21 @@ function InnerDiagramEditor({
                               </span>
                             </span>
                           </label>
-                          <select
+                          <SearchableSelect
                             disabled={!canEdit}
                             value={nd.status || 'ONLINE'}
-                            onChange={(e) => handleSelectedNodeStatusChange(e.target.value)}
-                            className="w-full px-2 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
-                          >
-                            <option value="ONLINE">Online</option>
-                            <option value="OFFLINE">Offline</option>
-                            <option value="MAINTENANCE">Maintenance</option>
-                            <option value="UNKNOWN">Unknown</option>
-                          </select>
+                            onChange={(next) => handleSelectedNodeStatusChange(next)}
+                            clearable={false}
+                            showSearchIcon={false}
+                            headerTitle="Status"
+                            inputClassName="!h-8 !rounded !text-xs"
+                            options={[
+                              { value: 'ONLINE', label: 'Online' },
+                              { value: 'OFFLINE', label: 'Offline' },
+                              { value: 'MAINTENANCE', label: 'Maintenance' },
+                              { value: 'UNKNOWN', label: 'Unknown' },
+                            ]}
+                          />
                         </div>
                       </div>
                       <div className="grid grid-cols-2 gap-2">
@@ -2480,21 +2496,25 @@ function InnerDiagramEditor({
                 <div className="space-y-3">
                   <div>
                     <label className="block font-semibold text-slate-500 mb-1">Cable Type</label>
-                    <select
+                    <SearchableSelect
                       disabled={!canEdit}
                       value={ed.cableType || 'LAN'}
-                      onChange={(e) =>
+                      onChange={(next) =>
                         updateSelectedEdgeData({
-                          cableType: e.target.value,
-                          color: e.target.value === 'FIBER' ? '#f59e0b' : '#2563eb',
+                          cableType: next,
+                          color: next === 'FIBER' ? '#f59e0b' : '#2563eb',
                         })
                       }
-                      className="w-full px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
-                    >
-                      <option value="LAN">LAN (Copper UTP)</option>
-                      <option value="FIBER">Fiber Optic</option>
-                      <option value="WIRELESS">Wireless Link</option>
-                    </select>
+                      clearable={false}
+                      showSearchIcon={false}
+                      headerTitle="Cable Type"
+                      inputClassName="!h-8 !rounded !text-xs"
+                      options={[
+                        { value: 'LAN', label: 'LAN (Copper UTP)' },
+                        { value: 'FIBER', label: 'Fiber Optic' },
+                        { value: 'WIRELESS', label: 'Wireless Link' },
+                      ]}
+                    />
                   </div>
 
                   <div>

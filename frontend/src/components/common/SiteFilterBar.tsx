@@ -3,6 +3,7 @@
 import React from 'react';
 import { Building2, Search, X } from 'lucide-react';
 import { Site } from '@/lib/types';
+import { SearchableSelect } from './SearchableSelect';
 
 export function SearchInputWithClear({
   value,
@@ -65,26 +66,32 @@ export function SiteSelectControl({
   return (
     <div className={`flex items-center gap-1.5 ${className}`}>
       <Building2 className="h-4 w-4 text-slate-400 shrink-0" />
-      <select
+      <SearchableSelect
         value={value}
-        onChange={(e) => onChange(e.target.value)}
-        aria-label="Filter by Site"
-        className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold cursor-pointer"
-      >
-        <option value="">
-          {allLabel}
-          {totalCount !== undefined ? ` (${totalCount})` : ''}
-        </option>
-        {sites.map((s) => {
-          const count = countsBySite?.get(s.id);
-          return (
-            <option key={s.id} value={s.id}>
-              {s.siteCode} — {s.siteName}
-              {count !== undefined ? ` (${count})` : ''}
-            </option>
-          );
-        })}
-      </select>
+        onChange={onChange}
+        clearValue=""
+        headerTitle="เลือก Site"
+        placeholder={`${allLabel}${totalCount !== undefined ? ` (${totalCount})` : ''}`}
+        ariaLabel="Filter by Site"
+        className="w-full min-w-[200px]"
+        inputClassName="!h-8 !rounded-lg !text-xs font-semibold"
+        options={[
+          {
+            value: '',
+            label: `${allLabel}${totalCount !== undefined ? ` (${totalCount})` : ''}`,
+          },
+          ...sites.map((s) => {
+            const count = countsBySite?.get(s.id);
+            return {
+              value: s.id,
+              badge: s.siteCode,
+              label: s.siteName,
+              meta: count !== undefined ? `${count}` : undefined,
+              searchText: `${s.siteCode} ${s.siteName}`,
+            };
+          }),
+        ]}
+      />
     </div>
   );
 }

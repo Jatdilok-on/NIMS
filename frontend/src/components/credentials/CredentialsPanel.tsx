@@ -21,6 +21,7 @@ import {
   X,
 } from 'lucide-react';
 import { ConfirmActionModal } from '@/components/common/ConfirmActionModal';
+import { SearchableSelect } from '@/components/common/SearchableSelect';
 import {
   SearchInputWithClear,
   SiteQuickPills,
@@ -268,23 +269,28 @@ export function CredentialsPanel({
               className="min-w-[200px]"
             />
           )}
-          <select
+          <SearchableSelect
             value={loginTypeFilter}
-            onChange={(e) => setLoginTypeFilter(e.target.value as '' | LoginType)}
-            aria-label="Filter by Login Type"
-            className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold cursor-pointer"
-          >
-            <option value="">ทุกประเภท Login ({credentials.length})</option>
-            <option value="SSH">SSH</option>
-            <option value="HTTPS">HTTPS</option>
-            <option value="HTTP">HTTP</option>
-            <option value="WINBOX">Winbox</option>
-            <option value="RDP">RDP</option>
-            <option value="VPN">VPN</option>
-            <option value="CONSOLE">Console</option>
-            <option value="WEB_GUI">Web GUI</option>
-            <option value="OTHER">Other</option>
-          </select>
+            onChange={(next) => setLoginTypeFilter(next as '' | LoginType)}
+            clearValue=""
+            headerTitle="ประเภท Login"
+            placeholder={`ทุกประเภท Login (${credentials.length})`}
+            ariaLabel="Filter by Login Type"
+            className="min-w-[200px]"
+            inputClassName="!h-8 !rounded-lg !text-xs font-semibold"
+            options={[
+              { value: '', label: `ทุกประเภท Login (${credentials.length})` },
+              { value: 'SSH', label: 'SSH' },
+              { value: 'HTTPS', label: 'HTTPS' },
+              { value: 'HTTP', label: 'HTTP' },
+              { value: 'WINBOX', label: 'Winbox' },
+              { value: 'RDP', label: 'RDP' },
+              { value: 'VPN', label: 'VPN' },
+              { value: 'CONSOLE', label: 'Console' },
+              { value: 'WEB_GUI', label: 'Web GUI' },
+              { value: 'OTHER', label: 'Other' },
+            ]}
+          />
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -899,18 +905,20 @@ function AddCredentialModal({
           {!fixedSiteId && !editing && (
             <div>
               <label className="block text-xs font-semibold text-slate-500 mb-1">Site *</label>
-              <select
+              <SearchableSelect
                 required
                 value={siteId}
-                onChange={(e) => setSiteId(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
-              >
-                {sites.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.siteCode} — {s.siteName}
-                  </option>
-                ))}
-              </select>
+                onChange={setSiteId}
+                clearValue=""
+                headerTitle="เลือก Site"
+                inputClassName="!h-10 !rounded-lg"
+                options={sites.map((s) => ({
+                  value: s.id,
+                  badge: s.siteCode,
+                  label: s.siteName,
+                  searchText: `${s.siteCode} ${s.siteName}`,
+                }))}
+              />
             </div>
           )}
 
@@ -929,15 +937,17 @@ function AddCredentialModal({
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-500 mb-1">Login Type *</label>
-              <select
+              <SearchableSelect
                 value={loginType}
-                onChange={(e) => setLoginType(e.target.value as LoginType)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
-              >
-                {['SSH', 'HTTPS', 'HTTP', 'WINBOX', 'RDP', 'VPN', 'CONSOLE', 'WEB_GUI', 'OTHER'].map((t) => (
-                  <option key={t} value={t}>{t}</option>
-                ))}
-              </select>
+                onChange={(next) => setLoginType(next as LoginType)}
+                clearable={false}
+                headerTitle="Login Type"
+                inputClassName="!h-10 !rounded-lg"
+                options={['SSH', 'HTTPS', 'HTTP', 'WINBOX', 'RDP', 'VPN', 'CONSOLE', 'WEB_GUI', 'OTHER'].map((t) => ({
+                  value: t,
+                  label: t,
+                }))}
+              />
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-500 mb-1">

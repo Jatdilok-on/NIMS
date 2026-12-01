@@ -22,11 +22,16 @@ const POLLING_PATH_PREFIXES = [
   '/api/health',
   '/api/auth/heartbeat',
   '/api/audit-logs/api-requests',
+  '/api/server-monitor/dashboard',
+  '/api/server-monitor/logs',
 ];
 
 function isPollingPath(urlPath: string): boolean {
   const clean = urlPath.split('?')[0].replace(/\/+$/, '');
-  return POLLING_PATH_PREFIXES.some((prefix) => clean === prefix);
+  return (
+    POLLING_PATH_PREFIXES.some((prefix) => clean === prefix) ||
+    /^\/api\/server-monitor\/hosts\/[^/]+\/history$/.test(clean)
+  );
 }
 
 function sanitizePath(rawUrl: string): string {

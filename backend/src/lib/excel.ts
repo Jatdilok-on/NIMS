@@ -493,7 +493,7 @@ export async function buildInventoryExcelBuffer(rows: ExportDeviceRow[]): Promis
   return Buffer.from(arrayBuffer);
 }
 
-function escapeCsvValue(val: string | number | null | undefined): string {
+export function escapeCsvValue(val: string | number | null | undefined): string {
   const s = val === null || val === undefined ? '' : String(val);
   // Neutralize spreadsheet formula injection (including leading spaces) while preserving plain display values
   const safe = /^(?:[\t\r]|[ ]*[=+\-@])/.test(s) ? `'${s}` : s;

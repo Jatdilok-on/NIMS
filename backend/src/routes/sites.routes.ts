@@ -504,6 +504,8 @@ router.get('/:id', async (req, res, next) => {
             canEditCredentials: true,
             canViewMaintenance: true,
             canEditMaintenance: true,
+            canViewNasMonitor: true,
+            canViewServerMonitor: true,
             canManageSite: true,
           }
         : {
@@ -520,6 +522,8 @@ router.get('/:id', async (req, res, next) => {
             canEditCredentials: hasSitePermission(user, siteId, 'canEditCredentials'),
             canViewMaintenance: hasSitePermission(user, siteId, 'canViewMaintenance'),
             canEditMaintenance: hasSitePermission(user, siteId, 'canEditMaintenance'),
+            canViewNasMonitor: hasSitePermission(user, siteId, 'canViewNasMonitor'),
+            canViewServerMonitor: hasSitePermission(user, siteId, 'canViewServerMonitor'),
             canManageSite: hasSitePermission(user, siteId, 'canManageSite'),
           };
 

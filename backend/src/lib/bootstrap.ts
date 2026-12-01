@@ -127,4 +127,11 @@ export async function ensureReferenceData(): Promise<void> {
       },
     });
   }
+
+  const existingServerConfig = await prisma.serverMonitorConfig.findUnique({ where: { key: 'default' } });
+  if (!existingServerConfig) {
+    await prisma.serverMonitorConfig.create({
+      data: { key: 'default' },
+    });
+  }
 }

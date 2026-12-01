@@ -43,6 +43,7 @@ function makeUser(
         canViewMaintenance: true,
         canEditMaintenance: true,
         canViewNasMonitor: true,
+        canViewServerMonitor: true,
         canManageSite: true,
         createdAt: new Date(),
         updatedAt: new Date(),
@@ -92,6 +93,27 @@ describe('RBAC Matrix & Site-Level Permissions', () => {
     const engineer = makeUser(RoleCode.NETWORK_ENGINEER, 'site-btv');
     expect(hasSitePermission(engineer, 'site-btv', 'canEditInventory')).toBe(true);
     expect(hasSitePermission(engineer, 'site-amw', 'canViewInventory')).toBe(false);
+  });
+
+  it('enforces per-site canViewServerMonitor flag independently of canViewInventory', () => {
+    const viewerDenied = makeUser(RoleCode.VIEWER, 'site-btv', {
+      canViewInventory: true,
+      canViewServerMonitor: false,
+    });
+    expect(hasSitePermission(viewerDenied, 'site-btv', 'canViewInventory')).toBe(true);
+    expect(hasSitePermission(viewerDenied, 'site-btv', 'canViewServerMonitor')).toBe(false);
+    expect(getPermittedSiteIds(viewerDenied, 'canViewServerMonitor')).toEqual([]);
+
+    const viewerGranted = makeUser(RoleCode.VIEWER, 'site-btv', {
+      canViewServerMonitor: true,
+    });
+    expect(hasSitePermission(viewerGranted, 'site-btv', 'canViewServerMonitor')).toBe(true);
+    expect(getPermittedSiteIds(viewerGranted, 'canViewServerMonitor')).toEqual(['site-btv']);
+
+    const engineerRevoked = makeUser(RoleCode.NETWORK_ENGINEER, 'site-btv', {
+      canViewServerMonitor: false,
+    });
+    expect(hasSitePermission(engineerRevoked, 'site-btv', 'canViewServerMonitor')).toBe(false);
   });
 });
 

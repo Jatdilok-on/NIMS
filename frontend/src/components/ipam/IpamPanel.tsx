@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { ConfirmActionModal } from '@/components/common/ConfirmActionModal';
+import { SearchableSelect } from '@/components/common/SearchableSelect';
 import { DeviceCategoryTechIcon, TechIpamIcon } from '@/components/icons/TechIcons';
 import { apiFetch, ApiError } from '@/lib/api';
 import { getDeviceLedClass, isDeviceAgentLive } from '@/lib/deviceTelemetry';
@@ -517,42 +518,54 @@ export function IpamPanel({
           {!fixedSiteId && (
             <div className="flex items-center gap-1.5">
               <Building2 className="h-4 w-4 text-slate-400 shrink-0" />
-              <select
+              <SearchableSelect
                 value={selectedSiteFilter}
-                onChange={(e) => {
+                onChange={(next) => {
                   gridRequestSeqRef.current += 1;
-                  setSelectedSiteFilter(e.target.value);
+                  setSelectedSiteFilter(next);
                   setSelectedSubnet(null);
                   setLookupPanel(null);
                 }}
-                aria-label="Filter by Site"
-                className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold cursor-pointer"
-              >
-                <option value="">ทุก Site ({subnets.length} Subnets)</option>
-                {sites.map((s) => {
-                  const cnt = siteSubnetCounts.get(s.id) || 0;
-                  return (
-                    <option key={s.id} value={s.id}>
-                      {s.siteCode} — {s.siteName} ({cnt})
-                    </option>
-                  );
-                })}
-              </select>
+                clearValue=""
+                headerTitle="เลือก Site"
+                placeholder={`ทุก Site (${subnets.length} Subnets)`}
+                ariaLabel="Filter by Site"
+                className="min-w-[210px]"
+                inputClassName="!h-8 !rounded-lg !text-xs font-semibold"
+                options={[
+                  { value: '', label: `ทุก Site (${subnets.length} Subnets)` },
+                  ...sites.map((s) => {
+                    const cnt = siteSubnetCounts.get(s.id) || 0;
+                    return {
+                      value: s.id,
+                      badge: s.siteCode,
+                      label: s.siteName,
+                      meta: `${cnt}`,
+                      searchText: `${s.siteCode} ${s.siteName}`,
+                    };
+                  }),
+                ]}
+              />
             </div>
           )}
 
           <div className="flex items-center gap-1.5">
             <ArrowUpDown className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-            <select
+            <SearchableSelect
               value={sortMode}
-              onChange={(e) => setSortMode(e.target.value as 'SITE' | 'CIDR' | 'UTIL')}
-              aria-label="Sort subnets"
-              className="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs cursor-pointer"
-            >
-              <option value="SITE">เรียงตาม Site</option>
-              <option value="CIDR">เรียงตาม IP Subnet</option>
-              <option value="UTIL">เรียงตาม % ใช้งาน</option>
-            </select>
+              onChange={(next) => setSortMode(next as 'SITE' | 'CIDR' | 'UTIL')}
+              clearable={false}
+              showSearchIcon={false}
+              headerTitle="เรียงลำดับ Subnet"
+              ariaLabel="Sort subnets"
+              className="min-w-[165px]"
+              inputClassName="!h-8 !rounded-lg !text-xs"
+              options={[
+                { value: 'SITE', label: 'เรียงตาม Site' },
+                { value: 'CIDR', label: 'เรียงตาม IP Subnet' },
+                { value: 'UTIL', label: 'เรียงตาม % ใช้งาน' },
+              ]}
+            />
           </div>
         </div>
 
@@ -1455,18 +1468,21 @@ function IpAllocationModal({
 
           <div>
             <label className="block text-xs font-semibold text-slate-500 mb-1">Status</label>
-            <select
+            <SearchableSelect
               disabled={!canEdit}
               value={status}
-              onChange={(e) => setStatus(e.target.value as IpAllocationStatus)}
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
-            >
-              <option value="AVAILABLE">Available (Release)</option>
-              <option value="ALLOCATED">Allocated</option>
-              <option value="RESERVED">Reserved</option>
-              <option value="GATEWAY">Gateway</option>
-              <option value="DHCP">DHCP Pool / Server</option>
-            </select>
+              onChange={(next) => setStatus(next as IpAllocationStatus)}
+              clearable={false}
+              headerTitle="IP Status"
+              inputClassName="!h-10 !rounded-lg"
+              options={[
+                { value: 'AVAILABLE', label: 'Available (Release)' },
+                { value: 'ALLOCATED', label: 'Allocated' },
+                { value: 'RESERVED', label: 'Reserved' },
+                { value: 'GATEWAY', label: 'Gateway' },
+                { value: 'DHCP', label: 'DHCP Pool / Server' },
+              ]}
+            />
           </div>
 
           <div>
@@ -1609,19 +1625,21 @@ function SubnetFormModal({
           {!fixedSiteId && (
             <div>
               <label className="block text-xs font-semibold text-slate-500 mb-1">Site *</label>
-              <select
+              <SearchableSelect
                 required
                 disabled={isEditing}
                 value={siteId}
-                onChange={(e) => setSiteId(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 disabled:opacity-60"
-              >
-                {sites.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.siteCode} — {s.siteName}
-                  </option>
-                ))}
-              </select>
+                onChange={setSiteId}
+                clearValue=""
+                headerTitle="เลือก Site"
+                inputClassName="!h-10 !rounded-lg"
+                options={sites.map((s) => ({
+                  value: s.id,
+                  badge: s.siteCode,
+                  label: s.siteName,
+                  searchText: `${s.siteCode} ${s.siteName}`,
+                }))}
+              />
             </div>
           )}
 

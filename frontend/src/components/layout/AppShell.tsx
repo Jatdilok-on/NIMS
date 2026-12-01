@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { ClipboardCheck, HardDrive, KeyRound, LogOut, Menu, Search, ShieldAlert, X } from 'lucide-react';
+import { ClipboardCheck, HardDrive, KeyRound, LogOut, Menu, Search, Server, ShieldAlert, X } from 'lucide-react';
 import {
   DeviceCategoryTechIcon,
   TechAuditIcon,
@@ -32,6 +32,10 @@ function RunbookMenuIcon({ className = 'w-5 h-5' }: { className?: string }) {
 
 function NasMonitorMenuIcon({ className = 'w-5 h-5' }: { className?: string }) {
   return <HardDrive className={className} />;
+}
+
+function ServerMonitorMenuIcon({ className = 'w-5 h-5' }: { className?: string }) {
+  return <Server className={className} />;
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -111,18 +115,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const isSiteAdmin = user.roleCode === 'SITE_ADMIN';
   const isNetworkEngineer = user.roleCode === 'NETWORK_ENGINEER';
   const isIpViewer = user.roleCode === 'IP_VIEWER';
-  const canAccessNasMonitor =
+  const canAccessMonitorModule = (flag: 'canViewNasMonitor' | 'canViewServerMonitor') =>
     isSuperAdmin ||
     user.sitePermissions.some(
       (p) =>
-        p.canViewNasMonitor === true ||
-        (p.canViewNasMonitor == null && (isSiteAdmin || isNetworkEngineer)),
+        p[flag] === true ||
+        (p[flag] == null && (isSiteAdmin || isNetworkEngineer)),
     );
+  const canAccessServerMonitor = canAccessMonitorModule('canViewServerMonitor');
+  const canAccessNasMonitor = canAccessMonitorModule('canViewNasMonitor');
 
   const navItems = [
     { href: '/', label: t('nav.dashboard'), icon: TechDashboardIcon, show: true },
     { href: '/sites', label: t('nav.sites'), icon: TechSiteNodeIcon, show: true },
     { href: '/inventory', label: t('nav.inventory'), icon: TechDeviceAllIcon, show: true },
+    { href: '/server-monitor', label: t('nav.serverMonitor'), icon: ServerMonitorMenuIcon, show: canAccessServerMonitor },
     { href: '/nas-monitor', label: t('nav.nasMonitor'), icon: NasMonitorMenuIcon, show: canAccessNasMonitor },
     { href: '/ipam', label: t('nav.ipam'), icon: TechIpamIcon, show: true },
     { href: '/diagrams', label: t('nav.diagrams'), icon: TechTopologyIcon, show: true },
