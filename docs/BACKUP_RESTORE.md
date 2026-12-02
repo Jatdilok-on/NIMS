@@ -1,35 +1,36 @@
-# NIMS Backup & Restore Guide
+> 🌐 **Language:** **🇹🇭 ภาษาไทย** | [🇺🇸 English](BACKUP_RESTORE.en.md)
 
-## 1. What Each Backup Archive Contains
+# คู่มือการสำรองและกู้คืนข้อมูล (NIMS Backup & Restore Guide)
 
-Each NIMS backup is a portable `.zip` archive (`nims-backup-<timestamp>.zip`) stored in `BACKUP_ROOT` (Local disk or mounted NAS):
-- `database.json` — Logical snapshot of all NIMS tables (sites, devices, IPAM, encrypted credentials, diagrams, documents, maintenance logs, users, permissions, settings)
-- `storage/` — Complete directory tree of uploaded Diagrams, Project Documents, and Branding assets organized by site
-- `manifest.json` — Timestamp and SHA-256 checksum of the database snapshot
+## 1. สิ่งที่อยู่ภายในไฟล์สำรองข้อมูล (Backup Archive)
 
-> Note: Device credentials remain **AES-256-GCM encrypted** inside `database.json`. Always retain a separate secure copy of `CREDENTIALS_ENCRYPTION_KEY` from `.env`.
+ไฟล์สำรองข้อมูลของ NIMS จะถูกจัดเก็บเป็นไฟล์ `.zip` (`nims-backup-<timestamp>.zip`) ในโฟลเดอร์ `BACKUP_ROOT` (Local Disk หรือ Mounted NAS):
+- `database.json` — ข้อมูล Snapshot ทั้งหมดของระบบ (Sites, อุปกรณ์, IPAM, รหัสผ่าน Vault แบบเข้ารหัส, ผังเครือข่าย, เอกสาร, ประวัติซ่อมบำรุง, ผู้ใช้, สิทธิ์ และตั้งค่าระบบ)
+- `storage/` — โฟลเดอร์เก็บไฟล์อัปโหลดทั้งหมด (ผัง Diagram, เอกสารโครงการ, โลโก้ และภาพประกอบ Runbook) แยกตาม Site
+- `manifest.json` — เวลาที่สร้างและค่า **SHA-256 Checksum** สำหรับตรวจสอบความสมบูรณ์ของ Snapshot
 
-## 2. Scheduled & Manual Backups
+> หมายเหตุ: รหัสผ่านอุปกรณ์ภายใน `database.json` ยังคงถูกเข้ารหัสด้วย **AES-256-GCM** เสมอ ดังนั้นควรสำรองค่า `CREDENTIALS_ENCRYPTION_KEY` จากไฟล์ `.env` แยกไว้ในที่ปลอดภัยด้วย
 
-1. Sign in as **Super Admin** and open **System & Backup** (`/settings`).
-2. Configure:
-   - **Backup Location** (e.g., `/data/nims/backups` or mounted NAS path)
-   - **Scheduled Backup Frequency**: `Daily (02:00 AM)`, `Weekly`, `Monthly`, or `Manual Only`
-   - **Backup Retention Count**: Number of completed archives to retain automatically (older archives are pruned).
-3. Click **Run Manual Backup Now** to trigger an immediate backup and download the `.zip` archive off-site if desired.
+## 2. การสำรองข้อมูลแบบอัตโนมัติและกดสำรองเอง
 
-## 3. Restoring from a Backup
+1. เข้าสู่ระบบด้วยบัญชี **Super Admin** แล้วเปิดหน้า **ตั้งค่าระบบและสำรองข้อมูล** (`/settings`)
+2. กำหนดค่า:
+   - **Backup Location** (เช่น `C:\nims-production-offline\backups` หรือ Path ของ NAS ที่ Mount ไว้)
+   - **Scheduled Backup Frequency**: `Daily (02:00 AM)`, `Weekly`, `Monthly` หรือ `Manual Only`
+   - **Backup Retention Count**: จำนวนชุด Backup ย้อนหลังที่ต้องการเก็บไว้ (ไฟล์ที่เก่าเกินจะถูกลบอัตโนมัติ)
+3. กดปุ่ม **Run Manual Backup Now** เพื่อสำรองทันที (เลือกได้ทั้ง **Full Backup: Database + Storage Files** หรือ **Database Only**) และสามารถดาวน์โหลดไฟล์ `.zip` เก็บแยกได้
 
-### In-App Restore (Super Admin)
-- Click **Restore** next to any listed backup job in `/settings`, OR
-- Click **Upload & Restore (.zip)** to restore from an offline archive file.
+## 3. การกู้คืนข้อมูล (Restoring from a Backup)
 
-### MongoDB Physical Backup (Optional Secondary Backup)
-For large deployments, you can also run `mongodump` / `mongorestore`:
+### กู้คืนผ่านหน้าเว็บ (Super Admin)
+- กดปุ่ม **Restore** ท้ายรายการ Backup ย้อนหลังในหน้า `/settings` หรือ
+- กด **Upload & Restore (.zip)** เพื่ออัปโหลดไฟล์ `.zip` จากภายนอกมากู้คืน
+
+### การสำรองฐานข้อมูล MongoDB โดยตรง (ทางเลือกเสริมสำหรับฐานข้อมูลขนาดใหญ่)
 ```bash
 mongodump --uri="mongodb://127.0.0.1:27017/nims" --archive="nims_mongo_$(date +%F).gz" --gzip
 ```
-Restore with:
+คำสั่งกู้คืน:
 ```bash
 mongorestore --uri="mongodb://127.0.0.1:27017/nims" --archive="nims_mongo_YYYY-MM-DD.gz" --gzip --drop
 ```

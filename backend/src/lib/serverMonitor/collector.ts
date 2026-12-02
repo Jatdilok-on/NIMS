@@ -22,6 +22,13 @@ export async function collectLocalServerTelemetry(): Promise<ServerTelemetryInpu
   if (process.platform === 'win32') {
     const psScript = [
       "$cpu = (Get-CimInstance Win32_Processor | Measure-Object -Property LoadPercentage -Average).Average;",
+      "$osCap = (Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue).Caption;",
+      "$winReg = Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion' -ErrorAction SilentlyContinue;",
+      "$winVer = if ($winReg.DisplayVersion) { $winReg.DisplayVersion } elseif ($winReg.ReleaseId) { $winReg.ReleaseId } else { '' };",
+      "$osBuild = if ($winReg.CurrentBuildNumber) { if ($null -ne $winReg.UBR) { \"$($winReg.CurrentBuildNumber).$($winReg.UBR)\" } else { \"$($winReg.CurrentBuildNumber)\" } } else { '' };",
+      "$kb = (Get-HotFix -ErrorAction SilentlyContinue | Sort-Object InstalledOn -Descending | Select-Object -First 1).HotFixID;",
+      "$osParts = @(); if ($osCap) { $osParts += $osCap.Trim() }; if ($winVer -and $osBuild) { $osParts += \"$winVer (Build $osBuild)\" } elseif ($osBuild) { $osParts += \"Build $osBuild\" }; if ($kb) { $osParts += $kb };",
+      "$osFull = ($osParts -join ' | ');",
       "$disks = @([System.IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq 'Fixed' -and $_.IsReady } | ForEach-Object {",
       "  $tot = [math]::Round($_.TotalSize / 1GB, 2);",
       "  $free = [math]::Round($_.AvailableFreeSpace / 1GB, 2);",
@@ -32,7 +39,7 @@ export async function collectLocalServerTelemetry(): Promise<ServerTelemetryInpu
       "  $spd = if ($_.Speed -gt 0) { [math]::Round([double]$_.Speed / 1000000, 0) } else { 1000 };",
       "  @{ name=$_.Name; linkUp=($_.OperationalStatus -eq 'Up'); speedMbps=$spd; rxBytes=[double]$s.BytesReceived; txBytes=[double]$s.BytesSent }",
       "});",
-      "@{ cpu=[double]$cpu; disks=$disks; nics=$nics } | ConvertTo-Json -Depth 4 -Compress",
+      "@{ cpu=[double]$cpu; osVersion=$osFull; disks=$disks; nics=$nics } | ConvertTo-Json -Depth 4 -Compress",
     ].join(' ');
 
     try {
@@ -43,6 +50,7 @@ export async function collectLocalServerTelemetry(): Promise<ServerTelemetryInpu
       );
       const parsed = JSON.parse(stdout.trim() || '{}') as {
         cpu?: number;
+        osVersion?: string;
         disks?: Array<{ mount: string; totalGb: number; usedGb: number; freeGb: number; freePct: number }>;
         nics?: Array<{
           name: string;
@@ -77,7 +85,7 @@ export async function collectLocalServerTelemetry(): Promise<ServerTelemetryInpu
 
       return {
         hostname: os.hostname(),
-        osVersion: `${os.type()} ${os.release()}`,
+        osVersion: parsed.osVersion?.trim() || `${os.type()} ${os.release()}`,
         cpuPct: Number((parsed.cpu ?? 0).toFixed(1)),
         ramPct,
         ramUsedGb,
@@ -214,6 +222,15 @@ $Token = "${params.token}"
 $IntervalSec = ${defaultIntervalSec}
 $LogFile = "C:\\ProgramData\\NIMS-Agent\\agent.log"
 $OsCaption = (Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue).Caption
+$WinReg = Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion' -ErrorAction SilentlyContinue
+$WinVer = if ($WinReg.DisplayVersion) { $WinReg.DisplayVersion } elseif ($WinReg.ReleaseId) { $WinReg.ReleaseId } else { '' }
+$OsBuild = if ($WinReg.CurrentBuildNumber) { if ($null -ne $WinReg.UBR) { "$($WinReg.CurrentBuildNumber).$($WinReg.UBR)" } else { "$($WinReg.CurrentBuildNumber)" } } else { '' }
+$LatestKb = (Get-HotFix -ErrorAction SilentlyContinue | Sort-Object InstalledOn -Descending | Select-Object -First 1).HotFixID
+$OsParts = @()
+if ($OsCaption) { $OsParts += $OsCaption.Trim() }
+if ($WinVer -and $OsBuild) { $OsParts += "$WinVer (Build $OsBuild)" } elseif ($OsBuild) { $OsParts += "Build $OsBuild" }
+if ($LatestKb) { $OsParts += $LatestKb }
+$OsFullVersion = ($OsParts -join ' | ')
 $CpuCounter = New-Object System.Diagnostics.PerformanceCounter('Processor', '% Processor Time', '_Total')
 $null = $CpuCounter.NextValue()
 Start-Sleep -Milliseconds 300
@@ -268,7 +285,7 @@ while ($true) {
 
     $payload = @{
       hostname = $env:COMPUTERNAME
-      osVersion = if ($OsCaption) { $OsCaption } else { [System.Environment]::OSVersion.VersionString }
+      osVersion = if ($OsFullVersion) { $OsFullVersion } else { [System.Environment]::OSVersion.VersionString }
       cpuPct = $cpu
       ramPct = $ramPct
       ramUsedGb = $ramUsed
@@ -304,6 +321,7 @@ while ($true) {
     const safeHost = params.hostName.replace(/[^a-zA-Z0-9_-]/g, '_');
     const psCrlf = psAgentContent.replace(/\r?\n/g, '\r\n');
     const b64 = Buffer.from(psCrlf, 'utf8').toString('base64');
+    const b64Lines = (b64.match(/.{1,100}/g) || [b64]).map((chunk) => `REM ${chunk}`);
     const batLines = [
       '@echo off',
       'setlocal',
@@ -314,8 +332,9 @@ while ($true) {
       'set "AGENT_PS1=C:\\ProgramData\\NIMS-Agent\\nims-agent.ps1"',
       'if not exist "%AGENT_DIR%" mkdir "%AGENT_DIR%"',
       '',
+      'set "BAT_SELF=%~f0"',
       'powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like \'*NIMS-Agent*nims-agent.ps1*\' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"',
-      `powershell -NoProfile -ExecutionPolicy Bypass -Command "$utf8 = New-Object System.Text.UTF8Encoding($false); [System.IO.File]::WriteAllText('%AGENT_PS1%', [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('${b64}')), $utf8)"`,
+      'powershell -NoProfile -ExecutionPolicy Bypass -Command "$raw = Get-Content -LiteralPath $env:BAT_SELF -Raw; $m = [regex]::Match($raw, \'(?s)REM ===BEGIN_PS1===\\r?\\n(.*?)\\r?\\nREM ===END_PS1===\'); if (-not $m.Success) { exit 1 }; $b64 = ($m.Groups[1].Value -replace \'REM \',\'\') -replace \'\\s\',\'\'; $utf8 = New-Object System.Text.UTF8Encoding($false); [System.IO.File]::WriteAllText($env:AGENT_PS1, [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String($b64)), $utf8)"',
       'if errorlevel 1 (',
       '  echo [ERROR] Failed to write agent script. Please Right-Click and Run as Administrator.',
       '  pause',
@@ -344,6 +363,11 @@ while ($true) {
       'echo.',
       'echo Done! Press any key to close.',
       'pause',
+      'exit /b 0',
+      '',
+      'REM ===BEGIN_PS1===',
+      ...b64Lines,
+      'REM ===END_PS1===',
     ];
     return {
       fileName: `install-nims-agent-service-${safeHost}.bat`,

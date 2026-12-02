@@ -1,3 +1,5 @@
+> 🌐 **Language:** **🇹🇭 ภาษาไทย** | [🇺🇸 English](PRESENTATION_FLOW.en.md)
+
 # NIMS – ภาพรวมระบบ, สถาปัตยกรรม, โครงสร้างเซิร์ฟเวอร์ และ Flow การทำงาน
 
 **NIMS (Network Infrastructure Management System)** คือระบบบริหารจัดการโครงสร้างพื้นฐานเครือข่ายและเซิร์ฟเวอร์แบบรวมศูนย์ (On-Premise) ที่รวมการเก็บข้อมูลอุปกรณ์, IPAM, ผัง Network Diagram แบบโต้ตอบได้, ห้องนิรภัยรหัสผ่านแบบเข้ารหัส, เอกสารโครงการ, **ระบบตรวจเช็กสถานะอุปกรณ์ (Site Ping Agents)**, **มอนิเตอร์ทรัพยากร Server / ESXi / VM แบบ Real-time + แจ้งเตือนหลายช่องทาง**, **ตรวจสอบ Backup NAS (Read-Only)** และ **คู่มือเช็กอุปกรณ์สำหรับ IT Service (Runbook)** ไว้ในระบบเดียว

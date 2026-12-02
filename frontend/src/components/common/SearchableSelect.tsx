@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown, Search, X } from 'lucide-react';
+import { useI18n } from '@/lib/i18n';
 
 export interface SearchableSelectOption {
   value: string;
@@ -36,9 +37,9 @@ export function SearchableSelect({
   value,
   onChange,
   options,
-  placeholder = '-- พิมพ์ค้นหาหรือคลิกเลือก --',
-  headerTitle = 'เลือกรายการ',
-  emptyText = 'ไม่พบรายการที่ตรงกับคำค้นหา',
+  placeholder,
+  headerTitle,
+  emptyText,
   clearable = true,
   clearValue = '',
   disabled = false,
@@ -50,6 +51,18 @@ export function SearchableSelect({
   required = false,
   showSearchIcon = true,
 }: SearchableSelectProps) {
+  const { lang } = useI18n();
+  const l4 = (th: string, en: string, zh: string, ja: string) =>
+    lang === 'th' ? th : lang === 'zh' ? zh : lang === 'ja' ? ja : en;
+  const resolvedPlaceholder =
+    placeholder ?? l4('-- พิมพ์ค้นหาหรือคลิกเลือก --', '-- Search or select --', '-- 搜索或选择 --', '-- 検索または選択 --');
+  const resolvedHeaderTitle =
+    headerTitle ?? l4('เลือกรายการ', 'Select Option', '选择项目', '項目を選択');
+  const resolvedEmptyText =
+    emptyText ?? l4('ไม่พบรายการที่ตรงกับคำค้นหา', 'No matching items found', '未找到匹配项', '一致する項目がありません');
+  const foundLabel = l4('พบ', 'Found', '找到', '一致');
+  const clearLabel = l4('ล้างการเลือก', 'Clear selection', '清除选择', '選択をクリア');
+  const toggleLabel = l4('เปิด/ปิดรายการ', 'Toggle dropdown', '展开/收起列表', 'リストを開閉');
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [highlightIndex, setHighlightIndex] = useState(0);
@@ -214,8 +227,8 @@ export function SearchableSelect({
               }
             }
           }}
-          placeholder={placeholder}
-          aria-label={ariaLabel || placeholder}
+          placeholder={resolvedPlaceholder}
+          aria-label={ariaLabel || resolvedPlaceholder}
           className={`h-9 w-full rounded-xl border border-[var(--nims-border)] bg-[var(--nims-bg)] ${
             showSearchIcon ? 'pl-8' : 'pl-3'
           } ${canClear ? 'pr-14' : 'pr-8'} text-sm text-[var(--nims-text)] placeholder:text-[var(--nims-muted)] focus:outline-none focus:ring-1 focus:ring-sky-500 disabled:opacity-50 disabled:cursor-not-allowed transition ${inputClassName}`}
@@ -231,7 +244,7 @@ export function SearchableSelect({
                 setOpen(true);
                 inputRef.current?.focus();
               }}
-              title="ล้างการเลือก"
+              title={clearLabel}
               aria-label="Clear selection"
               className="p-1 rounded hover:bg-sky-500/10 text-[var(--nims-muted)] hover:text-[var(--nims-text)] cursor-pointer"
             >
@@ -251,7 +264,7 @@ export function SearchableSelect({
                 setOpen(false);
               }
             }}
-            title="เปิด/ปิดรายการ"
+            title={toggleLabel}
             aria-label="Toggle dropdown"
             className="p-1 rounded hover:bg-sky-500/10 text-[var(--nims-muted)] hover:text-[var(--nims-text)] cursor-pointer disabled:cursor-not-allowed"
           >
@@ -276,9 +289,9 @@ export function SearchableSelect({
             className="rounded-xl border border-[var(--nims-border)] bg-[var(--nims-surface)] text-[var(--nims-text)] shadow-2xl overflow-hidden"
           >
             <div className="px-3 py-1.5 text-[11px] text-[var(--nims-muted)] border-b border-[var(--nims-border)] bg-[var(--nims-bg)]/60 flex items-center justify-between gap-2">
-              <span className="truncate">{headerTitle}</span>
+              <span className="truncate">{resolvedHeaderTitle}</span>
               <span className="shrink-0 font-mono">
-                พบ {filteredOptions.length} / {options.length}
+                {foundLabel} {filteredOptions.length} / {options.length}
               </span>
             </div>
             <div
@@ -287,7 +300,7 @@ export function SearchableSelect({
             >
               {filteredOptions.length === 0 ? (
                 <div className="px-3 py-4 text-xs text-center text-[var(--nims-muted)]">
-                  {emptyText}
+                  {resolvedEmptyText}
                 </div>
               ) : (
                 filteredOptions.map((opt, idx) => {

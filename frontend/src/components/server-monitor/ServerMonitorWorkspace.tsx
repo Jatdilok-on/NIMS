@@ -37,6 +37,7 @@ import {
   YAxis,
 } from 'recharts';
 import { useAuth } from '@/lib/auth-context';
+import { useI18n } from '@/lib/i18n';
 import { apiFetch, ApiError } from '@/lib/api';
 import { formatThaiTimeDate } from '@/lib/dateFormat';
 import { SearchableSelect } from '@/components/common/SearchableSelect';
@@ -211,17 +212,25 @@ function stateBadge(state: string): string {
 
 function barColorClass(pct: number, warnAt: number, critAt: number, invertFree = false): string {
   if (invertFree) {
-    if (pct < critAt) return 'bg-rose-500';
-    if (pct < warnAt) return 'bg-amber-500';
-    return 'bg-emerald-500';
+    if (pct < critAt) return 'bg-gradient-to-r from-rose-500 to-red-400 shadow-[0_0_8px_rgba(244,63,94,0.45)]';
+    if (pct < warnAt) return 'bg-gradient-to-r from-amber-500 to-yellow-400 shadow-[0_0_8px_rgba(245,158,11,0.35)]';
+    return 'bg-gradient-to-r from-emerald-500 to-teal-400';
   }
-  if (pct >= critAt) return 'bg-rose-500';
-  if (pct >= warnAt) return 'bg-amber-500';
-  return 'bg-sky-500';
+  if (pct >= critAt) return 'bg-gradient-to-r from-rose-500 to-red-400 shadow-[0_0_8px_rgba(244,63,94,0.45)]';
+  if (pct >= warnAt) return 'bg-gradient-to-r from-amber-500 to-yellow-400 shadow-[0_0_8px_rgba(245,158,11,0.35)]';
+  return 'bg-gradient-to-r from-sky-500 to-cyan-400';
 }
 
 export function ServerMonitorWorkspace() {
   const { user } = useAuth();
+  const { lang } = useI18n();
+  const isTh = lang === 'th';
+  const tx = (th: string, en: string, zh?: string, ja?: string) => {
+    if (lang === 'th') return th;
+    if (lang === 'zh') return zh || en;
+    if (lang === 'ja') return ja || en;
+    return en;
+  };
   const [activeTab, setActiveTab] = useState<TabKey>('hosts');
   const [selectedSiteId, setSelectedSiteId] = useState('');
   const [loading, setLoading] = useState(true);
@@ -531,10 +540,10 @@ export function ServerMonitorWorkspace() {
           pollIntervalSec: Number(regIntervalSec),
         }),
       });
-      setNoticeMsg('ลงทะเบียนเครื่องสำหรับ Monitor เรียบร้อยแล้ว');
+      setNoticeMsg(tx('ลงทะเบียนเครื่องสำหรับ Monitor เรียบร้อยแล้ว', 'Host registered for monitoring.'));
       await loadAll();
     } catch (err) {
-      setErrorMsg(err instanceof ApiError ? err.message : 'ไม่สามารถลงทะเบียนเครื่องได้');
+      setErrorMsg(err instanceof ApiError ? err.message : tx('ไม่สามารถลงทะเบียนเครื่องได้', 'Failed to register host'));
     }
   }
 
@@ -542,10 +551,10 @@ export function ServerMonitorWorkspace() {
     setErrorMsg(null);
     try {
       await apiFetch(`/server-monitor/hosts/${hostId}/poll-local`, { method: 'POST' });
-      setNoticeMsg(`ดึงค่า CPU / RAM / Disk / Network ล่าสุดจาก ${hostName} เรียบร้อยแล้ว`);
+      setNoticeMsg(tx(`ดึงค่า CPU / RAM / Disk / Network ล่าสุดจาก ${hostName} เรียบร้อยแล้ว`, `Polled latest CPU / RAM / Disk / Network metrics from ${hostName}.`));
       await loadAll();
     } catch (err) {
-      setErrorMsg(err instanceof ApiError ? err.message : 'ดึงค่า Telemetry ไม่สำเร็จ');
+      setErrorMsg(err instanceof ApiError ? err.message : tx('ดึงค่า Telemetry ไม่สำเร็จ', 'Failed to poll telemetry'));
     }
   }
 
@@ -568,7 +577,7 @@ export function ServerMonitorWorkspace() {
         samples: mapHistorySamples(res.samples),
       });
     } catch (err) {
-      setErrorMsg(err instanceof ApiError ? err.message : 'ไม่สามารถโหลดกราฟย้อนหลังได้');
+      setErrorMsg(err instanceof ApiError ? err.message : tx('ไม่สามารถโหลดกราฟย้อนหลังได้', 'Failed to load history chart'));
     }
   }
 
@@ -597,10 +606,10 @@ export function ServerMonitorWorkspace() {
       a.download = res.fileName;
       a.click();
       URL.revokeObjectURL(url);
-      setNoticeMsg(`ดาวน์โหลดสคริปต์ Agent (${res.fileName}) พร้อม Token ใหม่เรียบร้อยแล้ว`);
+      setNoticeMsg(tx(`ดาวน์โหลดสคริปต์ Agent (${res.fileName}) พร้อม Token ใหม่เรียบร้อยแล้ว`, `Downloaded Agent script (${res.fileName}) with a new token.`));
       await loadAll();
     } catch (err) {
-      setErrorMsg(err instanceof ApiError ? err.message : 'ไม่สามารถสร้างสคริปต์ Agent ได้');
+      setErrorMsg(err instanceof ApiError ? err.message : tx('ไม่สามารถสร้างสคริปต์ Agent ได้', 'Failed to generate agent script'));
     }
   }
 
@@ -612,11 +621,14 @@ export function ServerMonitorWorkspace() {
         body: JSON.stringify({ pollIntervalSec: seconds }),
       });
       setNoticeMsg(
-        `อัปเดตรอบดึงข้อมูลของ ${host.device.name} เป็นทุก ${seconds >= 60 ? `${seconds / 60} นาที` : `${seconds} วินาที`} (Agent จะรับค่าใหม่ในรอบถัดไปอัตโนมัติ)`,
+        tx(
+          `อัปเดตรอบดึงข้อมูลของ ${host.device.name} เป็นทุก ${seconds >= 60 ? `${seconds / 60} นาที` : `${seconds} วินาที`} (Agent จะรับค่าใหม่ในรอบถัดไปอัตโนมัติ)`,
+          `Updated poll interval for ${host.device.name} to every ${seconds >= 60 ? `${seconds / 60}m` : `${seconds}s`} (Agent picks it up on next cycle).`,
+        ),
       );
       await loadAll();
     } catch (err) {
-      setErrorMsg(err instanceof ApiError ? err.message : 'ไม่สามารถเปลี่ยนรอบเวลาได้');
+      setErrorMsg(err instanceof ApiError ? err.message : tx('ไม่สามารถเปลี่ยนรอบเวลาได้', 'Failed to update poll interval'));
     }
   }
 
@@ -629,19 +641,19 @@ export function ServerMonitorWorkspace() {
       });
       await loadAll();
     } catch (err) {
-      setErrorMsg(err instanceof ApiError ? err.message : 'ไม่สามารถเปลี่ยนสถานะแจ้งเตือนได้');
+      setErrorMsg(err instanceof ApiError ? err.message : tx('ไม่สามารถเปลี่ยนสถานะแจ้งเตือนได้', 'Failed to toggle alert mute'));
     }
   }
 
   async function handleDeleteHost(host: ServerHostItem) {
-    if (!window.confirm(`ยืนยันลบการ Monitor เครื่อง "${host.device.name}"?`)) return;
+    if (!window.confirm(tx(`ยืนยันลบการ Monitor เครื่อง "${host.device.name}"?`, `Remove "${host.device.name}" from Server Monitor?`))) return;
     setErrorMsg(null);
     try {
       await apiFetch(`/server-monitor/hosts/${host.id}`, { method: 'DELETE' });
-      setNoticeMsg(`ลบเครื่อง "${host.device.name}" ออกจาก Server Monitor แล้ว`);
+      setNoticeMsg(tx(`ลบเครื่อง "${host.device.name}" ออกจาก Server Monitor แล้ว`, `Removed "${host.device.name}" from Server Monitor.`));
       await loadAll();
     } catch (err) {
-      setErrorMsg(err instanceof ApiError ? err.message : 'ไม่สามารถลบเครื่องได้');
+      setErrorMsg(err instanceof ApiError ? err.message : tx('ไม่สามารถลบเครื่องได้', 'Failed to delete host'));
     }
   }
 
@@ -654,7 +666,7 @@ export function ServerMonitorWorkspace() {
       });
       await loadAll();
     } catch (err) {
-      setErrorMsg(err instanceof ApiError ? err.message : 'อัปเดตสถานะไม่สำเร็จ');
+      setErrorMsg(err instanceof ApiError ? err.message : tx('อัปเดตสถานะไม่สำเร็จ', 'Failed to update alert status'));
     }
   }
 
@@ -665,10 +677,10 @@ export function ServerMonitorWorkspace() {
         `/server-monitor/alerts/resolve-all${querySuffix}`,
         { method: 'POST' },
       );
-      setNoticeMsg(`ปิดเคสแจ้งเตือนทั้งหมดแล้ว (${res.resolvedCount} รายการ)`);
+      setNoticeMsg(tx(`ปิดเคสแจ้งเตือนทั้งหมดแล้ว (${res.resolvedCount} รายการ)`, `Resolved all open alerts (${res.resolvedCount} items).`));
       await loadAll();
     } catch (err) {
-      setErrorMsg(err instanceof ApiError ? err.message : 'ไม่สามารถปิดเคสทั้งหมดได้');
+      setErrorMsg(err instanceof ApiError ? err.message : tx('ไม่สามารถปิดเคสทั้งหมดได้', 'Failed to resolve all alerts'));
     }
   }
 
@@ -720,10 +732,10 @@ export function ServerMonitorWorkspace() {
       setDiscordWebhookInput('');
       setLineTokenInput('');
       setSmtpPassInput('');
-      setNoticeMsg('บันทึกเกณฑ์แจ้งเตือนและช่องทางส่ง (Telegram / Discord / LINE / Email) เรียบร้อยแล้ว');
+      setNoticeMsg(tx('บันทึกเกณฑ์แจ้งเตือนและช่องทางส่ง (Telegram / Discord / LINE / Email) เรียบร้อยแล้ว', 'Saved alert thresholds and notification channels (Telegram / Discord / LINE / Email).'));
       await loadAll();
     } catch (err) {
-      setErrorMsg(err instanceof ApiError ? err.message : 'บันทึกการตั้งค่าไม่สำเร็จ');
+      setErrorMsg(err instanceof ApiError ? err.message : tx('บันทึกการตั้งค่าไม่สำเร็จ', 'Failed to save configuration'));
     }
   }
 
@@ -741,7 +753,7 @@ export function ServerMonitorWorkspace() {
       a.click();
       URL.revokeObjectURL(url);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Export CSV ไม่สำเร็จ');
+      setErrorMsg(err instanceof Error ? err.message : tx('Export CSV ไม่สำเร็จ', 'Failed to export CSV'));
     }
   }
 
@@ -755,11 +767,11 @@ export function ServerMonitorWorkspace() {
       });
       setNoticeMsg(
         channel === 'EMAIL'
-          ? 'ส่งอีเมลทดสอบสำเร็จแล้ว! เช็กใน Inbox ได้เลย'
-          : `ส่งข้อความทดสอบเข้า ${channel} สำเร็จแล้ว! เช็กในกลุ่มแชทได้เลย`,
+          ? tx('ส่งอีเมลทดสอบสำเร็จแล้ว! เช็กใน Inbox ได้เลย', 'Test email sent successfully! Please check your Inbox.')
+          : tx(`ส่งข้อความทดสอบเข้า ${channel} สำเร็จแล้ว! เช็กในกลุ่มแชทได้เลย`, `Test notification sent to ${channel} successfully!`),
       );
     } catch (err) {
-      setErrorMsg(err instanceof ApiError ? err.message : `ส่งทดสอบ ${channel} ไม่สำเร็จ`);
+      setErrorMsg(err instanceof ApiError ? err.message : tx(`ส่งทดสอบ ${channel} ไม่สำเร็จ`, `Failed to send test to ${channel}`));
     }
   }
 
@@ -774,10 +786,20 @@ export function ServerMonitorWorkspace() {
             </div>
             <div>
               <h1 className="text-xl sm:text-2xl font-bold tracking-tight">
-                มอนิเตอร์ Server / ESXi / VM (Resource Monitor)
+                {tx(
+                  'มอนิเตอร์ Server / ESXi / VM (Resource Monitor)',
+                  'Server / ESXi / VM Resource Monitor',
+                  '服务器 / ESXi / VM 资源监控',
+                  'サーバー / ESXi / VM リソース監視',
+                )}
               </h1>
               <p className="text-xs sm:text-sm text-[var(--nims-muted)]">
-                ติดตาม CPU, RAM, Disk Free, Network Adapter (%) พร้อมแจ้งเตือนเข้า Telegram / Discord / LINE / Email (SMTP)
+                {tx(
+                  'ติดตาม CPU, RAM, Disk Free, Network Adapter (%) พร้อมแจ้งเตือนเข้า Telegram / Discord / LINE / Email (SMTP)',
+                  'Monitor CPU, RAM, Disk Free, and Network Adapter (%) with alerts to Telegram / Discord / LINE / Email (SMTP)',
+                  '实时监控 CPU、内存、可用磁盘、网卡 (%)，支持 Telegram / Discord / LINE / Email (SMTP) 告警',
+                  'CPU・RAM・ディスク空き容量・ネットワーク (%) を監視し、Telegram / Discord / LINE / Email (SMTP) へ通知',
+                )}
               </p>
             </div>
           </div>
@@ -786,7 +808,11 @@ export function ServerMonitorWorkspace() {
             <button
               type="button"
               onClick={() => setLiveEnabled((v) => !v)}
-              title={liveEnabled ? 'คลิกเพื่อพักการอัปเดต Real-time ชั่วคราว' : 'คลิกเพื่อเปิดอัปเดต Real-time'}
+              title={
+                liveEnabled
+                  ? tx('คลิกเพื่อพักการอัปเดต Real-time ชั่วคราว', 'Click to pause real-time updates', '点击暂停实时更新', 'クリックしてリアルタイム更新を一時停止')
+                  : tx('คลิกเพื่อเปิดอัปเดต Real-time', 'Click to resume real-time updates', '点击恢复实时更新', 'クリックしてリアルタイム更新を再開')
+              }
               className={`h-9 px-3 rounded-xl border text-xs sm:text-sm font-medium inline-flex items-center gap-2 transition-colors ${
                 liveEnabled
                   ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
@@ -805,7 +831,7 @@ export function ServerMonitorWorkspace() {
               ) : (
                 <>
                   <Play className="w-3.5 h-3.5 text-sky-400" />
-                  <span>Real-time พักไว้</span>
+                  <span>{tx('Real-time พักไว้', 'Real-time Paused', '实时更新已暂停', 'リアルタイム一時停止')}</span>
                 </>
               )}
             </button>
@@ -815,21 +841,21 @@ export function ServerMonitorWorkspace() {
               onChange={(next) => setLiveRefreshMs(Number(next))}
               clearable={false}
               showSearchIcon={false}
-              headerTitle="ความถี่อัปเดตหน้าจอ"
-              title="ความถี่ในการอัปเดตหน้าจอและกราฟ"
+              headerTitle={tx('ความถี่อัปเดตหน้าจอ', 'Screen Refresh Rate', '界面刷新频率', '画面更新間隔')}
+              title={tx('ความถี่ในการอัปเดตหน้าจอและกราฟ', 'Screen & chart refresh interval', '画面与图表刷新间隔', '画面・グラフ更新間隔')}
               className="min-w-[175px]"
               inputClassName="h-9 text-xs sm:text-sm"
               options={[
-                { value: '2000', label: 'หน้าจอรีเฟรชทุก 2 วินาที' },
-                { value: '3000', label: 'หน้าจอรีเฟรชทุก 3 วินาที' },
-                { value: '5000', label: 'หน้าจอรีเฟรชทุก 5 วินาที' },
-                { value: '10000', label: 'หน้าจอรีเฟรชทุก 10 วินาที' },
+                { value: '2000', label: tx('หน้าจอรีเฟรชทุก 2 วินาที', 'Refresh every 2s', '每 2 秒刷新', '2秒ごとに更新') },
+                { value: '3000', label: tx('หน้าจอรีเฟรชทุก 3 วินาที', 'Refresh every 3s', '每 3 秒刷新', '3秒ごとに更新') },
+                { value: '5000', label: tx('หน้าจอรีเฟรชทุก 5 วินาที', 'Refresh every 5s', '每 5 秒刷新', '5秒ごとに更新') },
+                { value: '10000', label: tx('หน้าจอรีเฟรชทุก 10 วินาที', 'Refresh every 10s', '每 10 秒刷新', '10秒ごとに更新') },
               ]}
             />
 
             {lastSyncedAt && (
               <span className="text-[11px] text-[var(--nims-muted)] font-mono px-2">
-                ซิงค์ล่าสุด {formatThaiTimeDate(lastSyncedAt).slice(0, 8)}
+                {tx('ซิงค์ล่าสุด', 'Synced', '最近同步', '最終同期')} {formatThaiTimeDate(lastSyncedAt).slice(0, 8)}
               </span>
             )}
 
@@ -837,12 +863,12 @@ export function ServerMonitorWorkspace() {
               value={selectedSiteId}
               onChange={setSelectedSiteId}
               clearValue=""
-              headerTitle="เลือก Site"
-              placeholder="ทุก Site ที่มีสิทธิ์"
+              headerTitle={tx('เลือก Site', 'Select Site', '选择站点', 'サイトを選択')}
+              placeholder={tx('ทุก Site ที่มีสิทธิ์', 'All Permitted Sites', '所有有权限站点', '許可された全サイト')}
               className="min-w-[210px]"
               inputClassName="h-9 text-sm"
               options={[
-                { value: '', label: 'ทุก Site ที่มีสิทธิ์' },
+                { value: '', label: tx('ทุก Site ที่มีสิทธิ์', 'All Permitted Sites', '所有有权限站点', '許可された全サイト') },
                 ...sites.map((s) => ({
                   value: s.id,
                   badge: s.siteCode,
@@ -858,7 +884,7 @@ export function ServerMonitorWorkspace() {
               className="h-9 px-3 rounded-xl border border-[var(--nims-border)] bg-[var(--nims-surface)] hover:bg-white/5 text-sm inline-flex items-center gap-1.5"
             >
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-              รีเฟรช
+              {tx('รีเฟรช', 'Refresh', '刷新', '更新')}
             </button>
           </div>
         </div>
@@ -867,11 +893,11 @@ export function ServerMonitorWorkspace() {
       {/* Sub-navigation */}
       <div className="flex flex-wrap gap-1.5 rounded-2xl border border-[var(--nims-border)] bg-[var(--nims-surface)] p-1.5">
         {[
-          { key: 'hosts' as TabKey, label: 'สถานะ Server / ESXi / VM', icon: Cpu },
-          { key: 'logs' as TabKey, label: 'Log สถานะ Server (CPU/RAM/Disk/NIC)', icon: ScrollText },
-          { key: 'alerts' as TabKey, label: 'การแจ้งเตือน & ประวัติส่ง', icon: Bell },
-          { key: 'settings' as TabKey, label: 'เกณฑ์เตือน & Telegram / Discord / LINE / Email', icon: Settings },
-          { key: 'guide' as TabKey, label: 'วิธีติดตั้ง Agent & สร้าง Bot ฟรี', icon: BookOpen },
+          { key: 'hosts' as TabKey, label: tx('สถานะ Server / ESXi / VM', 'Hosts Status (Server / ESXi / VM)', '主机状态 (Server / ESXi / VM)', 'ホスト状態 (Server / ESXi / VM)'), icon: Cpu },
+          { key: 'logs' as TabKey, label: tx('Log สถานะ Server (CPU/RAM/Disk/NIC)', 'Telemetry Logs (CPU/RAM/Disk/NIC)', '资源日志 (CPU/RAM/Disk/NIC)', 'テレメトリログ (CPU/RAM/Disk/NIC)'), icon: ScrollText },
+          { key: 'alerts' as TabKey, label: tx('การแจ้งเตือน & ประวัติส่ง', 'Alerts & Delivery Logs', '告警与发送记录', 'アラート・送信履歴'), icon: Bell },
+          { key: 'settings' as TabKey, label: tx('เกณฑ์เตือน & Telegram / Discord / LINE / Email', 'Thresholds & Alert Channels', '告警阈值与通知渠道', 'しきい値・通知設定'), icon: Settings },
+          { key: 'guide' as TabKey, label: tx('วิธีติดตั้ง Agent & สร้าง Bot ฟรี', 'Agent Setup & Bot Guide', 'Agent 安装与机器人配置指南', 'Agent 導入・Bot 設定ガイド'), icon: BookOpen },
         ].map((tab) => {
           const Icon = tab.icon;
           const active = activeTab === tab.key;
@@ -917,19 +943,19 @@ export function ServerMonitorWorkspace() {
           {/* KPIs */}
           <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
             <div className="rounded-2xl border border-[var(--nims-border)] bg-[var(--nims-surface)] p-4">
-              <div className="text-xs text-[var(--nims-muted)]">เครื่องที่ Monitor</div>
+              <div className="text-xs text-[var(--nims-muted)]">{tx('เครื่องที่ Monitor', 'Monitored Hosts', '监控主机数', '監視ホスト数')}</div>
               <div className="text-2xl font-bold mt-1">{kpis.totalHosts}</div>
             </div>
             <div className="rounded-2xl border border-[var(--nims-border)] bg-[var(--nims-surface)] p-4">
-              <div className="text-xs text-[var(--nims-muted)]">ปกติ (Healthy)</div>
+              <div className="text-xs text-[var(--nims-muted)]">{tx('ปกติ (Healthy)', 'Healthy', '正常 (Healthy)', '正常 (Healthy)')}</div>
               <div className="text-2xl font-bold text-emerald-400 mt-1">{kpis.healthyCount}</div>
             </div>
             <div className="rounded-2xl border border-[var(--nims-border)] bg-[var(--nims-surface)] p-4">
-              <div className="text-xs text-[var(--nims-muted)]">Warning (เหลือง)</div>
+              <div className="text-xs text-[var(--nims-muted)]">{tx('Warning (เหลือง)', 'Warning', '警告 (Warning)', '警告 (Warning)')}</div>
               <div className="text-2xl font-bold text-amber-400 mt-1">{kpis.warningCount}</div>
             </div>
             <div className="rounded-2xl border border-[var(--nims-border)] bg-[var(--nims-surface)] p-4">
-              <div className="text-xs text-[var(--nims-muted)]">Critical (แดง)</div>
+              <div className="text-xs text-[var(--nims-muted)]">{tx('Critical (แดง)', 'Critical', '严重 (Critical)', '危険 (Critical)')}</div>
               <div className="text-2xl font-bold text-rose-400 mt-1">{kpis.criticalCount}</div>
             </div>
             <div className="rounded-2xl border border-[var(--nims-border)] bg-[var(--nims-surface)] p-4">
@@ -961,7 +987,7 @@ export function ServerMonitorWorkspace() {
               >
                 <div className="flex items-center gap-2 text-sm font-semibold">
                   <Plus className="w-4 h-4 text-sky-400" />
-                  เพิ่มเครื่อง Server / ESXi / VM จากคลังอุปกรณ์ NIMS
+                  {tx('เพิ่มเครื่อง Server / ESXi / VM จากคลังอุปกรณ์ NIMS', 'Add Server / ESXi / VM from NIMS Inventory', '从 NIMS 设备库添加 Server / ESXi / VM', 'NIMS 資産台帳から Server / ESXi / VM を追加')}
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
                   <div ref={regPickerRef} className="relative md:col-span-2">
@@ -987,7 +1013,7 @@ export function ServerMonitorWorkspace() {
                         onKeyDown={(e) => {
                           if (e.key === 'Escape') setRegDropdownOpen(false);
                         }}
-                        placeholder="-- พิมพ์ค้นหาชื่อ / IP / Site หรือคลิกเลือกเครื่อง --"
+                        placeholder={tx('-- พิมพ์ค้นหาชื่อ / IP / Site หรือคลิกเลือกเครื่อง --', '-- Search name / IP / Site or select host --')}
                         className="h-9 w-full rounded-xl border border-[var(--nims-border)] bg-[var(--nims-bg)] pl-8 pr-14 text-sm focus:outline-none focus:ring-1 focus:ring-sky-500"
                       />
                       <div className="absolute right-1.5 flex items-center gap-0.5">
@@ -999,7 +1025,7 @@ export function ServerMonitorWorkspace() {
                               setRegSearchQuery('');
                               setRegDropdownOpen(true);
                             }}
-                            title="ล้างการเลือก"
+                            title={tx('ล้างการเลือก', 'Clear selection')}
                             className="p-1 rounded hover:bg-white/10 text-[var(--nims-muted)] hover:text-[var(--nims-text)]"
                           >
                             <X className="w-3.5 h-3.5" />
@@ -1011,7 +1037,7 @@ export function ServerMonitorWorkspace() {
                             if (!regDropdownOpen) setRegSearchQuery('');
                             setRegDropdownOpen((v) => !v);
                           }}
-                          title="เปิด/ปิดรายการ"
+                          title={tx('เปิด/ปิดรายการ', 'Toggle list')}
                           className="p-1 rounded hover:bg-white/10 text-[var(--nims-muted)] hover:text-[var(--nims-text)]"
                         >
                           <ChevronDown className={`w-4 h-4 transition-transform ${regDropdownOpen ? 'rotate-180' : ''}`} />
@@ -1022,13 +1048,13 @@ export function ServerMonitorWorkspace() {
                     {regDropdownOpen && (
                       <div className="absolute z-30 mt-1 w-full rounded-xl border border-[var(--nims-border)] bg-[var(--nims-surface)] shadow-xl overflow-hidden">
                         <div className="px-3 py-1.5 text-[11px] text-[var(--nims-muted)] border-b border-[var(--nims-border)] bg-[var(--nims-bg)]/50 flex justify-between">
-                          <span>เลือกเครื่องที่ยังไม่ได้ Monitor</span>
-                          <span>พบ {filteredUnregistered.length} / {unregistered.length}</span>
+                          <span>{tx('เลือกเครื่องที่ยังไม่ได้ Monitor', 'Select unregistered host')}</span>
+                          <span>{tx('พบ', 'Found')} {filteredUnregistered.length} / {unregistered.length}</span>
                         </div>
                         <div className="max-h-64 overflow-y-auto divide-y divide-[var(--nims-border)]/40">
                           {filteredUnregistered.length === 0 ? (
                             <div className="px-3 py-4 text-xs text-center text-[var(--nims-muted)]">
-                              ไม่พบเครื่องที่ตรงกับคำค้นหา
+                              {tx('ไม่พบเครื่องที่ตรงกับคำค้นหา', 'No matching hosts found')}
                             </div>
                           ) : (
                             filteredUnregistered.map((d) => {
@@ -1081,10 +1107,10 @@ export function ServerMonitorWorkspace() {
                   onChange={(next) => setRegPollMethod(next as ServerHostItem['pollMethod'])}
                   clearable={false}
                   showSearchIcon={false}
-                  headerTitle="วิธีส่งข้อมูล"
+                  headerTitle={tx('วิธีส่งข้อมูล', 'Collection Method')}
                   options={[
                     { value: 'PUSH_AGENT', label: 'Remote Agent' },
-                    { value: 'SELF_LOCAL', label: 'เครื่อง NIMS เอง (Local)' },
+                    { value: 'SELF_LOCAL', label: tx('เครื่อง NIMS เอง (Local)', 'NIMS Host (Local)') },
                   ]}
                 />
                 <div className="flex gap-2">
@@ -1093,18 +1119,18 @@ export function ServerMonitorWorkspace() {
                     onChange={(next) => setRegIntervalSec(Number(next))}
                     clearable={false}
                     showSearchIcon={false}
-                    headerTitle="รอบการดึงข้อมูล"
+                    headerTitle={tx('รอบการดึงข้อมูล', 'Poll Interval')}
                     className="flex-1"
                     options={[
-                      { value: '2', label: 'ทุก 2 วินาที (Real-time)' },
-                      { value: '3', label: 'ทุก 3 วินาที' },
-                      { value: '5', label: 'ทุก 5 วินาที' },
-                      { value: '10', label: 'ทุก 10 วินาที' },
-                      { value: '15', label: 'ทุก 15 วินาที' },
-                      { value: '30', label: 'ทุก 30 วินาที' },
-                      { value: '60', label: 'ทุก 1 นาที' },
-                      { value: '300', label: 'ทุก 5 นาที' },
-                      { value: '900', label: 'ทุก 15 นาที' },
+                      { value: '2', label: tx('ทุก 2 วินาที (Real-time)', 'Every 2s (Real-time)') },
+                      { value: '3', label: tx('ทุก 3 วินาที', 'Every 3s') },
+                      { value: '5', label: tx('ทุก 5 วินาที', 'Every 5s') },
+                      { value: '10', label: tx('ทุก 10 วินาที', 'Every 10s') },
+                      { value: '15', label: tx('ทุก 15 วินาที', 'Every 15s') },
+                      { value: '30', label: tx('ทุก 30 วินาที', 'Every 30s') },
+                      { value: '60', label: tx('ทุก 1 นาที', 'Every 1m') },
+                      { value: '300', label: tx('ทุก 5 นาที', 'Every 5m') },
+                      { value: '900', label: tx('ทุก 15 นาที', 'Every 15m') },
                     ]}
                   />
                   <button
@@ -1112,7 +1138,7 @@ export function ServerMonitorWorkspace() {
                     disabled={!regDeviceId}
                     className="h-9 px-4 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white text-sm font-medium shrink-0"
                   >
-                    เพิ่มเครื่อง
+                    {tx('เพิ่มเครื่อง', 'Add Host', '添加主机', 'ホスト追加')}
                   </button>
                   </div>
                 </div>
@@ -1131,7 +1157,7 @@ export function ServerMonitorWorkspace() {
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-2.5">
                     <h3 className="text-sm font-semibold text-sky-400">
-                      กราฟ Real-time: {selectedHostHistory.hostName}
+                      {tx('กราฟ Real-time:', 'Real-time Chart:')} {selectedHostHistory.hostName}
                     </h3>
                     {liveEnabled ? (
                       <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
@@ -1176,14 +1202,14 @@ export function ServerMonitorWorkspace() {
                       }}
                       clearable={false}
                       showSearchIcon={false}
-                      headerTitle="จำนวนจุดบนกราฟ"
+                      headerTitle={tx('จำนวนจุดบนกราฟ', 'Chart Data Points')}
                       className="min-w-[125px]"
                       inputClassName="!h-8 !rounded-lg !text-xs"
                       options={[
-                        { value: '30', label: '30 จุดล่าสุด' },
-                        { value: '60', label: '60 จุดล่าสุด' },
-                        { value: '120', label: '120 จุดล่าสุด' },
-                        { value: '240', label: '240 จุดล่าสุด' },
+                        { value: '30', label: tx('30 จุดล่าสุด', 'Last 30 points') },
+                        { value: '60', label: tx('60 จุดล่าสุด', 'Last 60 points') },
+                        { value: '120', label: tx('120 จุดล่าสุด', 'Last 120 points') },
+                        { value: '240', label: tx('240 จุดล่าสุด', 'Last 240 points') },
                       ]}
                     />
                     <button
@@ -1191,7 +1217,7 @@ export function ServerMonitorWorkspace() {
                       onClick={() => setSelectedHostHistory(null)}
                       className="text-xs px-2.5 py-1 rounded-lg border border-[var(--nims-border)] text-[var(--nims-muted)] hover:text-white"
                     >
-                      ปิดกราฟ
+                      {tx('ปิดกราฟ', 'Close')}
                     </button>
                   </div>
                 </div>
@@ -1265,9 +1291,22 @@ export function ServerMonitorWorkspace() {
                           {h.platform}
                         </span>
                       </div>
-                      <div className="text-xs text-[var(--nims-muted)] mt-0.5 font-mono">
-                        {h.device.site?.siteCode} • {h.device.managementIp || '-'} •{' '}
-                        {h.osVersion || h.hostname || h.pollMethod}
+                      <div className="text-xs text-[var(--nims-muted)] mt-0.5 font-mono flex flex-wrap items-center gap-1.5">
+                        <span>
+                          {h.device.site?.siteCode} • {h.device.managementIp || '-'} •{' '}
+                          {(h.osVersion || h.hostname || h.pollMethod).split(/\s*(?:•|\||â€¢)\s*/)[0]}
+                        </span>
+                        {(h.osVersion || '')
+                          .split(/\s*(?:•|\||â€¢)\s*/)
+                          .slice(1)
+                          .map((part, idx) => (
+                            <span
+                              key={idx}
+                              className="px-1.5 py-0.5 rounded bg-sky-500/10 border border-sky-500/25 text-sky-400 text-[10px] font-semibold"
+                            >
+                              {part}
+                            </span>
+                          ))}
                       </div>
                     </div>
                     <span className={`text-xs px-2.5 py-1 rounded-lg border font-semibold ${stateBadge(h.healthState)}`}>
@@ -1322,29 +1361,45 @@ export function ServerMonitorWorkspace() {
                       Disk Drives / Datastores
                     </div>
                     {disks.length === 0 ? (
-                      <div className="text-[var(--nims-muted)]">ยังไม่มีข้อมูล Disk</div>
+                      <div className="text-[var(--nims-muted)]">{tx('ยังไม่มีข้อมูล Disk', 'No disk data yet')}</div>
                     ) : (
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         {disks.map((d) => {
                           const usedPct = Math.max(0, 100 - d.freePct);
                           return (
-                            <div key={d.mount} className="rounded-lg border border-[var(--nims-border)] bg-[var(--nims-bg)]/40 p-2.5">
-                              <div className="flex justify-between mb-1">
-                                <span className="font-mono font-semibold">{d.mount}</span>
-                                <span>
-                                  ว่าง {d.freeGb.toFixed(1)} GB ({d.freePct.toFixed(1)}%)
+                            <div key={d.mount} className="rounded-xl border border-[var(--nims-border)] bg-[var(--nims-bg)]/45 p-3 space-y-2">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-mono font-bold text-xs text-[var(--nims-text)]">{d.mount}</span>
+                                <span
+                                  className={`px-2 py-0.5 rounded-md border text-[11px] font-mono font-semibold ${
+                                    d.freePct < 15
+                                      ? 'bg-rose-500/15 text-rose-400 border-rose-500/30'
+                                      : d.freePct < 50
+                                        ? 'bg-amber-500/15 text-amber-400 border-amber-500/30'
+                                        : 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                                  }`}
+                                >
+                                  {tx('ว่าง', 'Free', '可用', '空き')} {d.freeGb.toFixed(1)} GB ({d.freePct.toFixed(1)}%)
                                 </span>
                               </div>
-                              <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
+                              <div className="h-2 rounded-full bg-slate-200/70 dark:bg-white/10 overflow-hidden">
                                 <div
-                                  className={`h-full ${barColorClass(
+                                  className={`h-full rounded-full transition-all duration-300 ${barColorClass(
                                     d.freePct,
-                                    config?.diskFreeWarningPct ?? 15,
-                                    config?.diskFreeCriticalPct ?? 5,
+                                    50,
+                                    15,
                                     true,
                                   )}`}
                                   style={{ width: `${Math.min(100, usedPct)}%` }}
                                 />
+                              </div>
+                              <div className="flex items-center justify-between text-[11px] font-mono text-[var(--nims-muted)]">
+                                <span>
+                                  {tx('ใช้แล้ว', 'Used', '已用', '使用済')}: <b className="text-[var(--nims-text)]">{d.usedGb.toFixed(1)} GB</b> ({usedPct.toFixed(1)}%)
+                                </span>
+                                <span>
+                                  {tx('ทั้งหมด', 'Total', '总计', '合計')}: <b className="text-[var(--nims-text)]">{d.totalGb.toFixed(1)} GB</b>
+                                </span>
                               </div>
                             </div>
                           );
@@ -1360,7 +1415,7 @@ export function ServerMonitorWorkspace() {
                       Network Adapters
                     </div>
                     {nics.length === 0 ? (
-                      <div className="text-[var(--nims-muted)]">ยังไม่มีข้อมูล Network Adapter</div>
+                      <div className="text-[var(--nims-muted)]">{tx('ยังไม่มีข้อมูล Network Adapter', 'No network adapter data yet')}</div>
                     ) : (
                       <div className="flex flex-wrap gap-2">
                         {nics.map((n) => (
@@ -1381,12 +1436,12 @@ export function ServerMonitorWorkspace() {
                   <div className="pt-2 border-t border-[var(--nims-border)] flex flex-wrap items-center justify-between gap-2 text-xs">
                     <div className="flex flex-wrap items-center gap-2 text-[var(--nims-muted)]">
                       {liveEnabled && h.lastReportAt && h.healthState !== 'OFFLINE' && (
-                        <span className="relative flex h-2 w-2" title="กำลังติดตามแบบ Real-time">
+                        <span className="relative flex h-2 w-2" title={tx('กำลังติดตามแบบ Real-time', 'Real-time tracking active')}>
                           <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
                           <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
                         </span>
                       )}
-                      <span>อัปเดตล่าสุด: {formatThaiTimeDate(h.lastReportAt)}</span>
+                      <span>{tx('อัปเดตล่าสุด:', 'Last updated:', '最后更新:', '最終更新:')} {formatThaiTimeDate(h.lastReportAt)}</span>
                       <span>•</span>
                       {canEdit ? (
                         <SearchableSelect
@@ -1394,27 +1449,27 @@ export function ServerMonitorWorkspace() {
                           onChange={(next) => void handleChangeHostInterval(h, Number(next))}
                           clearable={false}
                           showSearchIcon={false}
-                          headerTitle="ปรับความถี่การดึงข้อมูล"
-                          title="ปรับความถี่การดึงข้อมูล"
+                          headerTitle={tx('ปรับความถี่การดึงข้อมูล', 'Poll Interval')}
+                          title={tx('ปรับความถี่การดึงข้อมูล', 'Adjust poll interval')}
                           className="min-w-[165px]"
                           inputClassName="!h-7 !rounded-lg !text-xs !text-sky-400 font-medium"
                           options={[
-                            { value: '2', label: 'ดึงทุก 2 วินาที (Real-time)' },
-                            { value: '3', label: 'ดึงทุก 3 วินาที' },
-                            { value: '5', label: 'ดึงทุก 5 วินาที' },
-                            { value: '10', label: 'ดึงทุก 10 วินาที' },
-                            { value: '15', label: 'ดึงทุก 15 วินาที' },
-                            { value: '30', label: 'ดึงทุก 30 วินาที' },
-                            { value: '60', label: 'ดึงทุก 1 นาที' },
-                            { value: '180', label: 'ดึงทุก 3 นาที' },
-                            { value: '300', label: 'ดึงทุก 5 นาที' },
-                            { value: '900', label: 'ดึงทุก 15 นาที' },
-                            { value: '1800', label: 'ดึงทุก 30 นาที' },
+                            { value: '2', label: tx('ดึงทุก 2 วินาที (Real-time)', 'Poll every 2s (Real-time)') },
+                            { value: '3', label: tx('ดึงทุก 3 วินาที', 'Poll every 3s') },
+                            { value: '5', label: tx('ดึงทุก 5 วินาที', 'Poll every 5s') },
+                            { value: '10', label: tx('ดึงทุก 10 วินาที', 'Poll every 10s') },
+                            { value: '15', label: tx('ดึงทุก 15 วินาที', 'Poll every 15s') },
+                            { value: '30', label: tx('ดึงทุก 30 วินาที', 'Poll every 30s') },
+                            { value: '60', label: tx('ดึงทุก 1 นาที', 'Poll every 1m') },
+                            { value: '180', label: tx('ดึงทุก 3 นาที', 'Poll every 3m') },
+                            { value: '300', label: tx('ดึงทุก 5 นาที', 'Poll every 5m') },
+                            { value: '900', label: tx('ดึงทุก 15 นาที', 'Poll every 15m') },
+                            { value: '1800', label: tx('ดึงทุก 30 นาที', 'Poll every 30m') },
                           ]}
                         />
                       ) : (
                         <span className="text-sky-400">
-                          ดึงทุก {(h.pollIntervalSec ?? 60) >= 60 ? `${(h.pollIntervalSec ?? 60) / 60} นาที` : `${h.pollIntervalSec ?? 60} วินาที`}
+                          {tx('ดึงทุก', 'Every')} {(h.pollIntervalSec ?? 60) >= 60 ? `${(h.pollIntervalSec ?? 60) / 60} ${tx('นาที', 'm')}` : `${h.pollIntervalSec ?? 60} ${tx('วินาที', 's')}`}
                         </span>
                       )}
                     </div>
@@ -1424,7 +1479,7 @@ export function ServerMonitorWorkspace() {
                         onClick={() => void handleViewHistory(h)}
                         className="px-2.5 py-1 rounded-lg border border-sky-500/30 bg-sky-500/10 text-sky-400 hover:bg-sky-500/20 inline-flex items-center gap-1"
                       >
-                        <Activity className="w-3.5 h-3.5" /> กราฟ
+                        <Activity className="w-3.5 h-3.5" /> {tx('กราฟ', 'Chart', '图表', 'グラフ')}
                       </button>
                       <button
                         type="button"
@@ -1435,7 +1490,7 @@ export function ServerMonitorWorkspace() {
                         }}
                         className="px-2.5 py-1 rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20 inline-flex items-center gap-1"
                       >
-                        <ScrollText className="w-3.5 h-3.5" /> ดู Log
+                        <ScrollText className="w-3.5 h-3.5" /> {tx('ดู Log', 'Logs', '日志', 'ログ')}
                       </button>
                       {canEdit && h.pollMethod === 'SELF_LOCAL' && (
                         <button
@@ -1443,7 +1498,7 @@ export function ServerMonitorWorkspace() {
                           onClick={() => void handlePollLocal(h.id, h.device.name)}
                           className="px-2.5 py-1 rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20"
                         >
-                          ดึงค่าเดี๋ยวนี้
+                          {tx('ดึงค่าเดี๋ยวนี้', 'Poll Now', '立即采集', '今すぐ取得')}
                         </button>
                       )}
                       {canEdit && h.pollMethod !== 'SELF_LOCAL' && (
@@ -1462,7 +1517,7 @@ export function ServerMonitorWorkspace() {
                             }
                             className="px-2.5 py-1 rounded-lg border border-indigo-500/30 bg-indigo-500/10 text-indigo-400 hover:bg-indigo-500/20 inline-flex items-center gap-1"
                           >
-                            <Download className="w-3.5 h-3.5" /> โหลด Script
+                            <Download className="w-3.5 h-3.5" /> {tx('โหลด Script', 'Download Script', '下载脚本', 'スクリプト取得')}
                           </button>
                           {h.platform !== 'VMWARE_ESXI' && h.platform !== 'LINUX_VM' && (
                             <button
@@ -1470,7 +1525,7 @@ export function ServerMonitorWorkspace() {
                               onClick={() => void handleDownloadScript(h, 'windows-service')}
                               className="px-2.5 py-1 rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 inline-flex items-center gap-1"
                             >
-                              <Download className="w-3.5 h-3.5" /> ติดตั้ง Service พื้นหลัง (.bat)
+                              <Download className="w-3.5 h-3.5" /> {tx('ติดตั้ง Service พื้นหลัง (.bat)', 'Install Service (.bat)', '安装后台服务 (.bat)', 'サービス導入 (.bat)')}
                             </button>
                           )}
                         </>
@@ -1482,7 +1537,7 @@ export function ServerMonitorWorkspace() {
                             onClick={() => void handleToggleMute(h)}
                             className="px-2.5 py-1 rounded-lg border border-[var(--nims-border)] hover:bg-white/5"
                           >
-                            {h.alertMuted ? 'เปิดเตือน' : 'ปิดเตือน'}
+                            {h.alertMuted ? tx('เปิดเตือน', 'Unmute', '取消静音', '通知再開') : tx('ปิดเตือน', 'Mute', '静音', '通知停止')}
                           </button>
                           <button
                             type="button"
@@ -1501,7 +1556,10 @@ export function ServerMonitorWorkspace() {
 
             {hosts.length === 0 && (
               <div className="col-span-full rounded-2xl border border-[var(--nims-border)] bg-[var(--nims-surface)] p-8 text-center text-xs text-[var(--nims-muted)]">
-                ยังไม่มีเครื่องในระบบ Monitor — เลือกเครื่องประเภท SERVER / ESXI / VM จากช่องด้านบนเพื่อเริ่มใช้งาน
+                {tx(
+                  'ยังไม่มีเครื่องในระบบ Monitor — เลือกเครื่องประเภท SERVER / ESXI / VM จากช่องด้านบนเพื่อเริ่มใช้งาน',
+                  'No monitored hosts yet — select a SERVER / ESXI / VM device above to get started.',
+                )}
               </div>
             )}
           </div>
@@ -1520,12 +1578,12 @@ export function ServerMonitorWorkspace() {
                   setLogPage(1);
                 }}
                 clearValue=""
-                headerTitle="เลือกเครื่อง Server / ESXi / VM"
-                placeholder="ทุกเครื่อง Server / ESXi / VM"
+                headerTitle={tx('เลือกเครื่อง Server / ESXi / VM', 'Select Host')}
+                placeholder={tx('ทุกเครื่อง Server / ESXi / VM', 'All Hosts (Server / ESXi / VM)')}
                 className="min-w-[230px]"
                 inputClassName="h-9 text-xs sm:text-sm"
                 options={[
-                  { value: '', label: 'ทุกเครื่อง Server / ESXi / VM' },
+                  { value: '', label: tx('ทุกเครื่อง Server / ESXi / VM', 'All Hosts (Server / ESXi / VM)') },
                   ...hosts.map((h) => ({
                     value: h.id,
                     label: h.device.name,
@@ -1542,15 +1600,15 @@ export function ServerMonitorWorkspace() {
                   setLogPage(1);
                 }}
                 clearValue=""
-                headerTitle="สถานะ"
-                placeholder="ทุกสถานะ"
+                headerTitle={tx('สถานะ', 'Health Status')}
+                placeholder={tx('ทุกสถานะ', 'All Statuses')}
                 className="min-w-[155px]"
                 inputClassName="h-9 text-xs sm:text-sm"
                 options={[
-                  { value: '', label: 'ทุกสถานะ' },
-                  { value: 'HEALTHY', label: 'HEALTHY (ปกติ)' },
-                  { value: 'WARNING', label: 'WARNING (เหลือง)' },
-                  { value: 'CRITICAL', label: 'CRITICAL (แดง)' },
+                  { value: '', label: tx('ทุกสถานะ', 'All Statuses') },
+                  { value: 'HEALTHY', label: tx('HEALTHY (ปกติ)', 'HEALTHY') },
+                  { value: 'WARNING', label: tx('WARNING (เหลือง)', 'WARNING') },
+                  { value: 'CRITICAL', label: tx('CRITICAL (แดง)', 'CRITICAL') },
                 ]}
               />
 
@@ -1562,15 +1620,15 @@ export function ServerMonitorWorkspace() {
                 }}
                 clearable={false}
                 showSearchIcon={false}
-                headerTitle="ช่วงเวลา"
+                headerTitle={tx('ช่วงเวลา', 'Time Window')}
                 className="min-w-[215px]"
                 inputClassName="h-9 text-xs sm:text-sm"
                 options={[
-                  { value: 'all', label: 'ข้อมูลย้อนหลังทั้งหมด (สูงสุด 7 วัน)' },
-                  { value: '15m', label: '15 นาทีล่าสุด' },
-                  { value: '1h', label: '1 ชั่วโมงล่าสุด' },
-                  { value: '24h', label: '24 ชั่วโมงล่าสุด' },
-                  { value: '7d', label: '7 วันล่าสุด' },
+                  { value: 'all', label: tx('ข้อมูลย้อนหลังทั้งหมด (สูงสุด 7 วัน)', 'All History (up to 7 days)') },
+                  { value: '15m', label: tx('15 นาทีล่าสุด', 'Last 15 minutes') },
+                  { value: '1h', label: tx('1 ชั่วโมงล่าสุด', 'Last 1 hour') },
+                  { value: '24h', label: tx('24 ชั่วโมงล่าสุด', 'Last 24 hours') },
+                  { value: '7d', label: tx('7 วันล่าสุด', 'Last 7 days') },
                 ]}
               />
 
@@ -1582,14 +1640,14 @@ export function ServerMonitorWorkspace() {
                 }}
                 clearable={false}
                 showSearchIcon={false}
-                headerTitle="จำนวนแถว/หน้า"
+                headerTitle={tx('จำนวนแถว/หน้า', 'Rows / Page')}
                 className="min-w-[125px]"
                 inputClassName="h-9 text-xs sm:text-sm"
                 options={[
-                  { value: '25', label: '25 แถว/หน้า' },
-                  { value: '50', label: '50 แถว/หน้า' },
-                  { value: '100', label: '100 แถว/หน้า' },
-                  { value: '200', label: '200 แถว/หน้า' },
+                  { value: '25', label: tx('25 แถว/หน้า', '25 rows/page') },
+                  { value: '50', label: tx('50 แถว/หน้า', '50 rows/page') },
+                  { value: '100', label: tx('100 แถว/หน้า', '100 rows/page') },
+                  { value: '200', label: tx('200 แถว/หน้า', '200 rows/page') },
                 ]}
               />
             </div>
@@ -1601,7 +1659,7 @@ export function ServerMonitorWorkspace() {
                 className="h-9 px-3 rounded-xl border border-[var(--nims-border)] bg-[var(--nims-bg)] hover:bg-white/5 text-xs sm:text-sm inline-flex items-center gap-1.5"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${logsLoading ? 'animate-spin' : ''}`} />
-                โหลด Log ใหม่
+                {tx('โหลด Log ใหม่', 'Reload Logs')}
               </button>
               <button
                 type="button"
@@ -1617,7 +1675,7 @@ export function ServerMonitorWorkspace() {
           <div className="rounded-2xl border border-[var(--nims-border)] bg-[var(--nims-surface)] overflow-x-auto">
             <div className="p-4 border-b border-[var(--nims-border)] flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-sm font-semibold">
-                <span>ประวัติค่าทรัพยากรเครื่อง (CPU / RAM / Disk / Network)</span>
+                <span>{tx('ประวัติค่าทรัพยากรเครื่อง (CPU / RAM / Disk / Network)', 'Host Resource Telemetry History (CPU / RAM / Disk / Network)')}</span>
                 {liveEnabled && logPage === 1 && (
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
                     LIVE
@@ -1625,19 +1683,19 @@ export function ServerMonitorWorkspace() {
                 )}
               </div>
               <span className="text-xs text-[var(--nims-muted)]">
-                ทั้งหมด {logsPagination.total.toLocaleString()} รายการ • เก็บย้อนหลัง 7 วัน
+                {tx('ทั้งหมด', 'Total')} {logsPagination.total.toLocaleString()} {tx('รายการ • เก็บย้อนหลัง 7 วัน', 'records • 7-day retention')}
               </span>
             </div>
 
             <table className="w-full text-left text-xs">
               <thead className="border-b border-[var(--nims-border)] text-[var(--nims-muted)] bg-[var(--nims-bg)]/40">
                 <tr>
-                  <th className="p-3 whitespace-nowrap">เวลา (พ.ศ.)</th>
-                  <th className="p-3 whitespace-nowrap">เครื่อง / IP</th>
-                  <th className="p-3 whitespace-nowrap">สถานะ</th>
+                  <th className="p-3 whitespace-nowrap">{tx('เวลา (พ.ศ.)', 'Timestamp')}</th>
+                  <th className="p-3 whitespace-nowrap">{tx('เครื่อง / IP', 'Host / IP')}</th>
+                  <th className="p-3 whitespace-nowrap">{tx('สถานะ', 'Status')}</th>
                   <th className="p-3 whitespace-nowrap">CPU</th>
                   <th className="p-3 whitespace-nowrap">RAM</th>
-                  <th className="p-3">Disk Free (ทุกไดรฟ์)</th>
+                  <th className="p-3">{tx('Disk Free (ทุกไดรฟ์)', 'Disk Free (All Drives)')}</th>
                   <th className="p-3">Network Adapters</th>
                 </tr>
               </thead>
@@ -1674,7 +1732,7 @@ export function ServerMonitorWorkspace() {
                       <td className="p-3 font-mono text-[11px] min-w-[200px]">
                         {disks.length === 0 ? (
                           <span className="text-[var(--nims-muted)]">
-                            ต่ำสุด {row.minDiskFreeGb.toFixed(1)} GB ({row.minDiskFreePct.toFixed(1)}%)
+                            {tx('ต่ำสุด', 'Min')} {row.minDiskFreeGb.toFixed(1)} GB ({row.minDiskFreePct.toFixed(1)}%)
                           </span>
                         ) : (
                           <div className="flex flex-wrap gap-1.5">
@@ -1713,7 +1771,9 @@ export function ServerMonitorWorkspace() {
                 {telemetryLogs.length === 0 && (
                   <tr>
                     <td colSpan={7} className="p-8 text-center text-xs text-[var(--nims-muted)]">
-                      {logsLoading ? 'กำลังโหลดข้อมูล Log...' : 'ยังไม่มี Log ในช่วงเวลา/เงื่อนไขที่เลือก'}
+                      {logsLoading
+                        ? tx('กำลังโหลดข้อมูล Log...', 'Loading telemetry logs...')
+                        : tx('ยังไม่มี Log ในช่วงเวลา/เงื่อนไขที่เลือก', 'No logs found for the selected filter/window.')}
                     </td>
                   </tr>
                 )}
@@ -1723,7 +1783,7 @@ export function ServerMonitorWorkspace() {
             {logsPagination.totalPages > 1 && (
               <div className="p-3 border-t border-[var(--nims-border)] flex items-center justify-between text-xs">
                 <span className="text-[var(--nims-muted)]">
-                  หน้า {logsPagination.page} / {logsPagination.totalPages}
+                  {tx('หน้า', 'Page')} {logsPagination.page} / {logsPagination.totalPages}
                 </span>
                 <div className="flex gap-2">
                   <button
@@ -1732,7 +1792,7 @@ export function ServerMonitorWorkspace() {
                     onClick={() => setLogPage((p) => Math.max(1, p - 1))}
                     className="px-3 py-1 rounded-lg border border-[var(--nims-border)] disabled:opacity-40 hover:bg-white/5"
                   >
-                    ก่อนหน้า
+                    {tx('ก่อนหน้า', 'Previous')}
                   </button>
                   <button
                     type="button"
@@ -1740,7 +1800,7 @@ export function ServerMonitorWorkspace() {
                     onClick={() => setLogPage((p) => Math.min(logsPagination.totalPages, p + 1))}
                     className="px-3 py-1 rounded-lg border border-[var(--nims-border)] disabled:opacity-40 hover:bg-white/5"
                   >
-                    ถัดไป
+                    {tx('ถัดไป', 'Next')}
                   </button>
                 </div>
               </div>
@@ -1754,26 +1814,26 @@ export function ServerMonitorWorkspace() {
         <div className="space-y-5">
           <div className="rounded-2xl border border-[var(--nims-border)] bg-[var(--nims-surface)] overflow-x-auto">
             <div className="p-4 border-b border-[var(--nims-border)] flex items-center justify-between">
-              <span className="text-sm font-semibold">รายการแจ้งเตือนที่เปิดอยู่</span>
+              <span className="text-sm font-semibold">{tx('รายการแจ้งเตือนที่เปิดอยู่', 'Open Alerts')}</span>
               {canEdit && alerts.length > 0 && (
                 <button
                   type="button"
                   onClick={() => void handleResolveAll()}
                   className="text-xs px-3 py-1 rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
                 >
-                  ปิดเคสทั้งหมด
+                  {tx('ปิดเคสทั้งหมด', 'Resolve All')}
                 </button>
               )}
             </div>
             <table className="w-full text-left text-xs sm:text-sm">
               <thead className="border-b border-[var(--nims-border)] text-[var(--nims-muted)]">
                 <tr>
-                  <th className="p-3.5">เวลาที่ตรวจพบ</th>
-                  <th className="p-3.5">ระดับ</th>
-                  <th className="p-3.5">เครื่อง / หัวข้อ</th>
-                  <th className="p-3.5">ค่าจริง / เกณฑ์</th>
-                  <th className="p-3.5">ช่องทางที่ส่ง</th>
-                  <th className="p-3.5">จัดการ</th>
+                  <th className="p-3.5">{tx('เวลาที่ตรวจพบ', 'Detected At')}</th>
+                  <th className="p-3.5">{tx('ระดับ', 'Severity')}</th>
+                  <th className="p-3.5">{tx('เครื่อง / หัวข้อ', 'Host / Title')}</th>
+                  <th className="p-3.5">{tx('ค่าจริง / เกณฑ์', 'Value / Threshold')}</th>
+                  <th className="p-3.5">{tx('ช่องทางที่ส่ง', 'Channels')}</th>
+                  <th className="p-3.5">{tx('จัดการ', 'Actions')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -1798,7 +1858,7 @@ export function ServerMonitorWorkspace() {
                           onClick={() => void handleAlertAction(a.id, 'ACKNOWLEDGED')}
                           className="px-2.5 py-1 rounded-lg border border-amber-500/30 text-amber-400 text-xs"
                         >
-                          รับทราบ
+                          {tx('รับทราบ', 'Acknowledge')}
                         </button>
                       )}
                       {canEdit && (
@@ -1807,7 +1867,7 @@ export function ServerMonitorWorkspace() {
                           onClick={() => void handleAlertAction(a.id, 'RESOLVED')}
                           className="px-2.5 py-1 rounded-lg border border-emerald-500/30 text-emerald-400 text-xs"
                         >
-                          ปิดเคส
+                          {tx('ปิดเคส', 'Resolve')}
                         </button>
                       )}
                     </td>
@@ -1816,7 +1876,7 @@ export function ServerMonitorWorkspace() {
                 {alerts.length === 0 && (
                   <tr>
                     <td colSpan={6} className="p-6 text-center text-xs text-[var(--nims-muted)]">
-                      ไม่พบการแจ้งเตือนค้างอยู่
+                      {tx('ไม่พบการแจ้งเตือนค้างอยู่', 'No open alerts')}
                     </td>
                   </tr>
                 )}
@@ -1826,15 +1886,15 @@ export function ServerMonitorWorkspace() {
 
           <div className="rounded-2xl border border-[var(--nims-border)] bg-[var(--nims-surface)] overflow-x-auto">
             <div className="p-4 border-b border-[var(--nims-border)] text-sm font-semibold">
-              ประวัติการส่งแจ้งเตือน (Telegram / Discord / LINE)
+              {tx('ประวัติการส่งแจ้งเตือน (Telegram / Discord / LINE / Email)', 'Notification Delivery Logs (Telegram / Discord / LINE / Email)')}
             </div>
             <table className="w-full text-left text-xs">
               <thead className="border-b border-[var(--nims-border)] text-[var(--nims-muted)]">
                 <tr>
-                  <th className="p-3">เวลา</th>
-                  <th className="p-3">ช่องทาง</th>
-                  <th className="p-3">หัวข้อ</th>
-                  <th className="p-3">ผลลัพธ์</th>
+                  <th className="p-3">{tx('เวลา', 'Time')}</th>
+                  <th className="p-3">{tx('ช่องทาง', 'Channel')}</th>
+                  <th className="p-3">{tx('หัวข้อ', 'Subject')}</th>
+                  <th className="p-3">{tx('ผลลัพธ์', 'Status')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -1854,7 +1914,7 @@ export function ServerMonitorWorkspace() {
                 {notifLogs.length === 0 && (
                   <tr>
                     <td colSpan={4} className="p-6 text-center text-[var(--nims-muted)]">
-                      ยังไม่มีประวัติการส่งข้อความแจ้งเตือน
+                      {tx('ยังไม่มีประวัติการส่งข้อความแจ้งเตือน', 'No notification delivery logs yet')}
                     </td>
                   </tr>
                 )}
@@ -1868,7 +1928,7 @@ export function ServerMonitorWorkspace() {
       {activeTab === 'settings' && config && (
         <form onSubmit={handleSaveConfig} className="space-y-5 max-w-5xl">
           <div className="rounded-2xl border border-[var(--nims-border)] bg-[var(--nims-surface)] p-5 space-y-4">
-            <h3 className="text-sm font-semibold">เกณฑ์การแจ้งเตือนทรัพยากร (Alert Thresholds)</h3>
+            <h3 className="text-sm font-semibold">{tx('เกณฑ์การแจ้งเตือนทรัพยากร (Alert Thresholds)', 'Resource Alert Thresholds')}</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-sm">
               <label className="space-y-1">
                 <span className="text-xs text-[var(--nims-muted)]">CPU Warning (%)</span>
@@ -1881,7 +1941,7 @@ export function ServerMonitorWorkspace() {
                 />
               </label>
               <label className="space-y-1">
-                <span className="text-xs text-[var(--nims-muted)]">CPU Warning นานเกิน (นาที)</span>
+                <span className="text-xs text-[var(--nims-muted)]">{tx('CPU Warning นานเกิน (นาที)', 'CPU Warning Duration (min)')}</span>
                 <input
                   type="number"
                   disabled={!canEditConfig}
@@ -1901,7 +1961,7 @@ export function ServerMonitorWorkspace() {
                 />
               </label>
               <label className="space-y-1">
-                <span className="text-xs text-[var(--nims-muted)]">CPU Critical นานเกิน (นาที)</span>
+                <span className="text-xs text-[var(--nims-muted)]">{tx('CPU Critical นานเกิน (นาที)', 'CPU Critical Duration (min)')}</span>
                 <input
                   type="number"
                   disabled={!canEditConfig}
@@ -1971,7 +2031,7 @@ export function ServerMonitorWorkspace() {
               </label>
 
               <label className="space-y-1">
-                <span className="text-xs text-[var(--nims-muted)]">เตือนซ้ำไม่เกิน (ชม./ครั้ง)</span>
+                <span className="text-xs text-[var(--nims-muted)]">{tx('เตือนซ้ำไม่เกิน (ชม./ครั้ง)', 'Alert Cooldown (hours)')}</span>
                 <input
                   type="number"
                   disabled={!canEditConfig}
@@ -1987,7 +2047,7 @@ export function ServerMonitorWorkspace() {
             {/* Telegram */}
             <div className="rounded-2xl border border-[var(--nims-border)] bg-[var(--nims-surface)] p-5 space-y-3">
               <div className="flex items-center justify-between">
-                <span className="font-semibold text-sm text-sky-400">Telegram Bot (ฟรีตลอด 100%)</span>
+                <span className="font-semibold text-sm text-sky-400">{tx('Telegram Bot (ฟรีตลอด 100%)', 'Telegram Bot (100% Free)')}</span>
                 <input
                   type="checkbox"
                   disabled={!canEditConfig}
@@ -2000,7 +2060,7 @@ export function ServerMonitorWorkspace() {
                 disabled={!canEditConfig}
                 value={telegramTokenInput}
                 onChange={(e) => setTelegramTokenInput(e.target.value)}
-                placeholder={config.hasTelegramToken ? 'ตั้งค่า Token แล้ว (กรอกใหม่หากต้องการเปลี่ยน)' : 'Bot Token จาก @BotFather'}
+                placeholder={config.hasTelegramToken ? tx('ตั้งค่า Token แล้ว (กรอกใหม่หากต้องการเปลี่ยน)', 'Token saved (enter new to replace)') : tx('Bot Token จาก @BotFather', 'Bot Token from @BotFather')}
                 className="w-full h-9 rounded-xl border border-[var(--nims-border)] bg-[var(--nims-bg)] px-3 text-xs"
               />
               <input
@@ -2008,7 +2068,7 @@ export function ServerMonitorWorkspace() {
                 disabled={!canEditConfig}
                 value={config.telegramChatId || ''}
                 onChange={(e) => setConfig({ ...config, telegramChatId: e.target.value })}
-                placeholder="Chat ID / Group ID (เช่น -100123456)"
+                placeholder={tx('Chat ID / Group ID (เช่น -100123456)', 'Chat ID / Group ID (e.g. -100123456)')}
                 className="w-full h-9 rounded-xl border border-[var(--nims-border)] bg-[var(--nims-bg)] px-3 text-xs font-mono"
               />
               {canEditConfig && (
@@ -2017,7 +2077,7 @@ export function ServerMonitorWorkspace() {
                   onClick={() => void handleTestChannel('TELEGRAM')}
                   className="w-full h-8 rounded-lg border border-sky-500/30 bg-sky-500/10 text-sky-400 text-xs inline-flex items-center justify-center gap-1.5"
                 >
-                  <Send className="w-3.5 h-3.5" /> ทดสอบส่ง Telegram
+                  <Send className="w-3.5 h-3.5" /> {tx('ทดสอบส่ง Telegram', 'Test Telegram')}
                 </button>
               )}
             </div>
@@ -2025,7 +2085,7 @@ export function ServerMonitorWorkspace() {
             {/* Discord */}
             <div className="rounded-2xl border border-[var(--nims-border)] bg-[var(--nims-surface)] p-5 space-y-3">
               <div className="flex items-center justify-between">
-                <span className="font-semibold text-sm text-indigo-400">Discord Webhook (ฟรีตลอด 100%)</span>
+                <span className="font-semibold text-sm text-indigo-400">{tx('Discord Webhook (ฟรีตลอด 100%)', 'Discord Webhook (100% Free)')}</span>
                 <input
                   type="checkbox"
                   disabled={!canEditConfig}
@@ -2038,11 +2098,11 @@ export function ServerMonitorWorkspace() {
                 disabled={!canEditConfig}
                 value={discordWebhookInput}
                 onChange={(e) => setDiscordWebhookInput(e.target.value)}
-                placeholder={config.hasDiscordWebhook ? 'ตั้งค่า Webhook แล้ว (กรอกใหม่หากต้องการเปลี่ยน)' : 'https://discord.com/api/webhooks/...'}
+                placeholder={config.hasDiscordWebhook ? tx('ตั้งค่า Webhook แล้ว (กรอกใหม่หากต้องการเปลี่ยน)', 'Webhook saved (enter new to replace)') : 'https://discord.com/api/webhooks/...'}
                 className="w-full h-9 rounded-xl border border-[var(--nims-border)] bg-[var(--nims-bg)] px-3 text-xs"
               />
               <div className="text-[11px] text-[var(--nims-muted)] h-9 flex items-center">
-                ส่ง Alert สีเหลือง/แดงเข้าห้องแชททีม IT ทันที
+                {tx('ส่ง Alert สีเหลือง/แดงเข้าห้องแชททีม IT ทันที', 'Send Warning/Critical alerts directly to your IT Discord channel')}
               </div>
               {canEditConfig && (
                 <button
@@ -2050,7 +2110,7 @@ export function ServerMonitorWorkspace() {
                   onClick={() => void handleTestChannel('DISCORD')}
                   className="w-full h-8 rounded-lg border border-indigo-500/30 bg-indigo-500/10 text-indigo-400 text-xs inline-flex items-center justify-center gap-1.5"
                 >
-                  <Send className="w-3.5 h-3.5" /> ทดสอบส่ง Discord
+                  <Send className="w-3.5 h-3.5" /> {tx('ทดสอบส่ง Discord', 'Test Discord')}
                 </button>
               )}
             </div>
@@ -2071,7 +2131,7 @@ export function ServerMonitorWorkspace() {
                 disabled={!canEditConfig}
                 value={lineTokenInput}
                 onChange={(e) => setLineTokenInput(e.target.value)}
-                placeholder={config.hasLineToken ? 'ตั้งค่า Token แล้ว (กรอกใหม่หากต้องการเปลี่ยน)' : 'Channel Access Token (Long-lived)'}
+                placeholder={config.hasLineToken ? tx('ตั้งค่า Token แล้ว (กรอกใหม่หากต้องการเปลี่ยน)', 'Token saved (enter new to replace)') : 'Channel Access Token (Long-lived)'}
                 className="w-full h-9 rounded-xl border border-[var(--nims-border)] bg-[var(--nims-bg)] px-3 text-xs"
               />
               <input
@@ -2079,7 +2139,7 @@ export function ServerMonitorWorkspace() {
                 disabled={!canEditConfig}
                 value={config.lineTargetId || ''}
                 onChange={(e) => setConfig({ ...config, lineTargetId: e.target.value })}
-                placeholder="Group ID / User ID (เช่น Cxxxx...)"
+                placeholder={tx('Group ID / User ID (เช่น Cxxxx...)', 'Group ID / User ID (e.g. Cxxxx...)')}
                 className="w-full h-9 rounded-xl border border-[var(--nims-border)] bg-[var(--nims-bg)] px-3 text-xs font-mono"
               />
               {canEditConfig && (
@@ -2088,7 +2148,7 @@ export function ServerMonitorWorkspace() {
                   onClick={() => void handleTestChannel('LINE')}
                   className="w-full h-8 rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-emerald-400 text-xs inline-flex items-center justify-center gap-1.5"
                 >
-                  <Send className="w-3.5 h-3.5" /> ทดสอบส่ง LINE
+                  <Send className="w-3.5 h-3.5" /> {tx('ทดสอบส่ง LINE', 'Test LINE')}
                 </button>
               )}
             </div>
@@ -2110,7 +2170,7 @@ export function ServerMonitorWorkspace() {
                   disabled={!canEditConfig}
                   value={config.smtpHost || ''}
                   onChange={(e) => setConfig({ ...config, smtpHost: e.target.value })}
-                  placeholder="SMTP Host (เช่น smtp.company.local)"
+                  placeholder={tx('SMTP Host (เช่น smtp.company.local)', 'SMTP Host (e.g. smtp.gmail.com)')}
                   className="col-span-2 h-9 rounded-xl border border-[var(--nims-border)] bg-[var(--nims-bg)] px-3 text-xs font-mono"
                 />
                 <input
@@ -2129,7 +2189,7 @@ export function ServerMonitorWorkspace() {
                   checked={Boolean(config.smtpSecure)}
                   onChange={(e) => setConfig({ ...config, smtpSecure: e.target.checked })}
                 />
-                <span>ใช้ SSL/TLS ตรง (Port 465) — ถ้า Port 587 ระบบจะใช้ STARTTLS ให้อัตโนมัติ</span>
+                <span>{tx('ใช้ SSL/TLS ตรง (Port 465) — ถ้า Port 587 ระบบจะใช้ STARTTLS ให้อัตโนมัติ', 'Use implicit SSL/TLS (Port 465) — Port 587 uses STARTTLS automatically')}</span>
               </label>
               <div className="grid grid-cols-2 gap-2">
                 <input
@@ -2137,7 +2197,7 @@ export function ServerMonitorWorkspace() {
                   disabled={!canEditConfig}
                   value={config.smtpUser || ''}
                   onChange={(e) => setConfig({ ...config, smtpUser: e.target.value })}
-                  placeholder="SMTP User (ถ้ามี)"
+                  placeholder={tx('SMTP User (ถ้ามี)', 'SMTP User (optional)')}
                   className="h-9 rounded-xl border border-[var(--nims-border)] bg-[var(--nims-bg)] px-3 text-xs"
                 />
                 <input
@@ -2145,7 +2205,7 @@ export function ServerMonitorWorkspace() {
                   disabled={!canEditConfig}
                   value={smtpPassInput}
                   onChange={(e) => setSmtpPassInput(e.target.value)}
-                  placeholder={config.hasSmtpPass ? 'ตั้งค่ารหัสแล้ว (กรอกใหม่ถ้าเปลี่ยน)' : 'SMTP Password'}
+                  placeholder={config.hasSmtpPass ? tx('ตั้งค่ารหัสแล้ว (กรอกใหม่ถ้าเปลี่ยน)', 'Password saved (enter new to replace)') : 'SMTP Password'}
                   className="h-9 rounded-xl border border-[var(--nims-border)] bg-[var(--nims-bg)] px-3 text-xs"
                 />
               </div>
@@ -2154,7 +2214,7 @@ export function ServerMonitorWorkspace() {
                 disabled={!canEditConfig}
                 value={config.smtpFrom || ''}
                 onChange={(e) => setConfig({ ...config, smtpFrom: e.target.value })}
-                placeholder="อีเมลผู้ส่ง (เช่น nims-alert@company.co.th)"
+                placeholder={tx('อีเมลผู้ส่ง (เช่น nims-alert@company.co.th)', 'Sender email (e.g. nims-alert@company.com)')}
                 className="w-full h-9 rounded-xl border border-[var(--nims-border)] bg-[var(--nims-bg)] px-3 text-xs font-mono"
               />
               <input
@@ -2162,7 +2222,7 @@ export function ServerMonitorWorkspace() {
                 disabled={!canEditConfig}
                 value={smtpRecipientsInput}
                 onChange={(e) => setSmtpRecipientsInput(e.target.value)}
-                placeholder="อีเมลผู้รับ คั่นด้วย , (เช่น it@company.co.th, noc@company.co.th)"
+                placeholder={tx('อีเมลผู้รับ คั่นด้วย , (เช่น it@company.co.th, noc@company.co.th)', 'Recipients comma-separated (e.g. it@company.com, noc@company.com)')}
                 className="w-full h-9 rounded-xl border border-[var(--nims-border)] bg-[var(--nims-bg)] px-3 text-xs font-mono"
               />
               {canEditConfig && (
@@ -2171,7 +2231,7 @@ export function ServerMonitorWorkspace() {
                   onClick={() => void handleTestChannel('EMAIL')}
                   className="w-full h-8 rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-400 text-xs inline-flex items-center justify-center gap-1.5"
                 >
-                  <Send className="w-3.5 h-3.5" /> ทดสอบส่ง Email
+                  <Send className="w-3.5 h-3.5" /> {tx('ทดสอบส่ง Email', 'Test Email')}
                 </button>
               )}
             </div>
@@ -2179,7 +2239,7 @@ export function ServerMonitorWorkspace() {
 
           {canEditConfig && (
             <button type="submit" className="h-10 px-6 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-medium">
-              บันทึกการตั้งค่าทั้งหมด
+              {tx('บันทึกการตั้งค่าทั้งหมด', 'Save All Settings', '保存所有设置', 'すべての設定を保存')}
             </button>
           )}
         </form>
@@ -2189,22 +2249,44 @@ export function ServerMonitorWorkspace() {
       {activeTab === 'guide' && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-5xl text-xs sm:text-sm">
           <div className="rounded-2xl border border-[var(--nims-border)] bg-[var(--nims-surface)] p-5 space-y-2.5">
-            <h3 className="font-bold text-sky-400">1. วิธีสร้างแจ้งเตือนฟรีตลอดด้วย Telegram (แนะนำ)</h3>
-            <ol className="list-decimal list-inside space-y-1.5 text-[var(--nims-muted)]">
-              <li>เปิด Telegram ค้นหา <b>@BotFather</b> แล้วพิมพ์ <code>/newbot</code> เพื่อรับ <b>Bot Token</b></li>
-              <li>ดึง Bot เข้ากลุ่มทีม IT แล้วพิมพ์ข้อความอะไรก็ได้ 1 ครั้ง</li>
-              <li>เปิด URL <code>https://api.telegram.org/bot&lt;TOKEN&gt;/getUpdates</code> เพื่อดูค่า <b>chat.id</b> (เช่น <code>-100...</code>)</li>
-              <li>นำ Bot Token + Chat ID มาใส่ในแท็บตั้งค่า แล้วกด <b>ทดสอบส่ง Telegram</b> (ฟรีกี่ข้อความก็ได้ตลอดชีพ)</li>
-            </ol>
+            <h3 className="font-bold text-sky-400">
+              {tx('1. วิธีสร้างแจ้งเตือนฟรีตลอดด้วย Telegram (แนะนำ)', '1. Free Forever Alerts with Telegram (Recommended)')}
+            </h3>
+            {isTh ? (
+              <ol className="list-decimal list-inside space-y-1.5 text-[var(--nims-muted)]">
+                <li>เปิด Telegram ค้นหา <b>@BotFather</b> แล้วพิมพ์ <code>/newbot</code> เพื่อรับ <b>Bot Token</b></li>
+                <li>ดึง Bot เข้ากลุ่มทีม IT แล้วพิมพ์ข้อความอะไรก็ได้ 1 ครั้ง</li>
+                <li>เปิด URL <code>https://api.telegram.org/bot&lt;TOKEN&gt;/getUpdates</code> เพื่อดูค่า <b>chat.id</b> (เช่น <code>-100...</code>)</li>
+                <li>นำ Bot Token + Chat ID มาใส่ในแท็บตั้งค่า แล้วกด <b>ทดสอบส่ง Telegram</b> (ฟรีกี่ข้อความก็ได้ตลอดชีพ)</li>
+              </ol>
+            ) : (
+              <ol className="list-decimal list-inside space-y-1.5 text-[var(--nims-muted)]">
+                <li>Open Telegram, search <b>@BotFather</b>, and send <code>/newbot</code> to get a <b>Bot Token</b>.</li>
+                <li>Add the bot to your IT team group and send any message once.</li>
+                <li>Open <code>https://api.telegram.org/bot&lt;TOKEN&gt;/getUpdates</code> to find the <b>chat.id</b> (e.g. <code>-100...</code>).</li>
+                <li>Enter the Bot Token + Chat ID in Thresholds &amp; Alert Channels and click <b>Test Telegram</b>.</li>
+              </ol>
+            )}
           </div>
           <div className="rounded-2xl border border-[var(--nims-border)] bg-[var(--nims-surface)] p-5 space-y-2.5">
-            <h3 className="font-bold text-indigo-400">2. วิธีติดตั้ง Agent บน Windows Server / VM / ESXi</h3>
-            <ol className="list-decimal list-inside space-y-1.5 text-[var(--nims-muted)]">
-              <li>เพิ่มเครื่องในแท็บ <b>คลังอุปกรณ์ Network</b> (หมวด <code>SERVER</code>, <code>ESXI</code>, หรือ <code>VM</code>)</li>
-              <li>ลงทะเบียนเครื่องในหน้านี้ แล้วกดปุ่ม <b>โหลด Agent</b> เพื่อรับไฟล์ <code>.ps1</code> / <code>.sh</code> พร้อม Token</li>
-              <li>รันไฟล์ Agent บนเครื่องปลายทาง (ส่งค่า CPU, RAM, Disk, Network Adapter เข้า NIMS ทุก 60 วินาที)</li>
-              <li>หากเป็นตัวเครื่อง NIMS Server เอง เลือกโหมด <b>เครื่อง NIMS เอง (Local)</b> ระบบจะดึงค่าอัตโนมัติทุกนาทีทันที</li>
-            </ol>
+            <h3 className="font-bold text-indigo-400">
+              {tx('2. วิธีติดตั้ง Agent บน Windows Server / VM / ESXi', '2. Installing Agents on Windows Server / Linux / ESXi')}
+            </h3>
+            {isTh ? (
+              <ol className="list-decimal list-inside space-y-1.5 text-[var(--nims-muted)]">
+                <li>เพิ่มเครื่องในแท็บ <b>คลังอุปกรณ์ Network</b> (หมวด <code>SERVER</code>, <code>ESXI</code>, หรือ <code>VM</code>)</li>
+                <li>ลงทะเบียนเครื่องในหน้านี้ แล้วกดปุ่ม <b>โหลด Script</b> เพื่อรับไฟล์ <code>.ps1</code> / <code>.sh</code> พร้อม Token</li>
+                <li>รันไฟล์ Agent บนเครื่องปลายทาง (ส่งค่า CPU, RAM, Disk, Network Adapter เข้า NIMS ตามรอบที่ตั้ง)</li>
+                <li>หากเป็นตัวเครื่อง NIMS Server เอง เลือกโหมด <b>เครื่อง NIMS เอง (Local)</b> ระบบจะดึงค่าอัตโนมัติทันที</li>
+              </ol>
+            ) : (
+              <ol className="list-decimal list-inside space-y-1.5 text-[var(--nims-muted)]">
+                <li>Add the host in <b>Device Inventory</b> under category <code>SERVER</code>, <code>ESXI</code>, or <code>VM</code>.</li>
+                <li>Register the host here and click <b>Download Script</b> to get the <code>.ps1</code> / <code>.sh</code> script with its token.</li>
+                <li>Run the agent on the target host (or PowerCLI script on a LAN Windows host for ESXi).</li>
+                <li>For the NIMS server itself, choose <b>NIMS Host (Local)</b> to collect metrics automatically.</li>
+              </ol>
+            )}
           </div>
         </div>
       )}

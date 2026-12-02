@@ -37,6 +37,7 @@ import {
   YAxis,
 } from 'recharts';
 import { useAuth } from '@/lib/auth-context';
+import { useI18n } from '@/lib/i18n';
 import { apiFetch, ApiError } from '@/lib/api';
 import { formatThaiTimeDate } from '@/lib/dateFormat';
 import { SearchableSelect } from '@/components/common/SearchableSelect';
@@ -83,6 +84,13 @@ function statusPillClass(level: string): string {
 
 export function NasMonitorWorkspace() {
   const { user } = useAuth();
+  const { lang } = useI18n();
+  const tx = (th: string, en: string, zh?: string, ja?: string) => {
+    if (lang === 'th') return th;
+    if (lang === 'zh') return zh || en;
+    if (lang === 'ja') return ja || en;
+    return en;
+  };
   const [activeTab, setActiveTab] = useState<NasTabKey>('dashboard');
   const [selectedSiteId, setSelectedSiteId] = useState<string>('');
   const [showQuickGuide, setShowQuickGuide] = useState<boolean>(true);
@@ -675,15 +683,15 @@ export function NasMonitorWorkspace() {
   }
 
   const tabs: Array<{ key: NasTabKey; label: string; icon: React.ComponentType<{ className?: string }> }> = [
-    { key: 'dashboard', label: 'ภาพรวม (Dashboard)', icon: Activity },
-    { key: 'inventory', label: 'คลัง NAS', icon: HardDrive },
-    { key: 'backups', label: 'งาน Backup', icon: Server },
-    { key: 'storage', label: 'สุขภาพ Storage', icon: Database },
-    { key: 'alerts', label: 'แจ้งเตือนระบบ', icon: ShieldAlert },
-    { key: 'integrity', label: 'ตรวจความสมบูรณ์', icon: FileCheck2 },
-    { key: 'reports', label: 'รายงาน Offline', icon: Download },
-    { key: 'settings', label: 'ตั้งค่าเกณฑ์', icon: Settings },
-    { key: 'guide', label: 'คู่มือการใช้งาน', icon: BookOpen },
+    { key: 'dashboard', label: tx('ภาพรวม (Dashboard)', 'Overview (Dashboard)', '概览 (Dashboard)', '概要 (Dashboard)'), icon: Activity },
+    { key: 'inventory', label: tx('คลัง NAS', 'NAS Inventory', 'NAS 设备库', 'NAS 台帳'), icon: HardDrive },
+    { key: 'backups', label: tx('งาน Backup', 'Backup Jobs', '备份任务', 'バックアップジョブ'), icon: Server },
+    { key: 'storage', label: tx('สุขภาพ Storage', 'Storage Health', '存储健康', 'ストレージ状態'), icon: Database },
+    { key: 'alerts', label: tx('แจ้งเตือนระบบ', 'Security Alerts', '系统告警', 'システムアラート'), icon: ShieldAlert },
+    { key: 'integrity', label: tx('ตรวจความสมบูรณ์', 'Integrity Check', '完整性校验', '整合性チェック'), icon: FileCheck2 },
+    { key: 'reports', label: tx('รายงาน Offline', 'Offline Reports', '离线报告', 'オフラインレポート'), icon: Download },
+    { key: 'settings', label: tx('ตั้งค่าเกณฑ์', 'Thresholds', '阈值设置', 'しきい値設定'), icon: Settings },
+    { key: 'guide', label: tx('คู่มือการใช้งาน', 'User Guide', '使用指南', '利用ガイド'), icon: BookOpen },
   ];
 
   return (
@@ -706,7 +714,12 @@ export function NasMonitorWorkspace() {
                   </span>
                 </div>
                 <p className="text-xs sm:text-sm text-[var(--nims-muted)]">
-                  ศูนย์เฝ้าระวังการสำรองข้อมูล NAS สุขภาพดิสก์/RAID ความถูกต้องของไฟล์ และแจ้งเตือนความผิดปกติของระบบ
+                  {tx(
+                    'ศูนย์เฝ้าระวังการสำรองข้อมูล NAS สุขภาพดิสก์/RAID ความถูกต้องของไฟล์ และแจ้งเตือนความผิดปกติของระบบ',
+                    'Monitor NAS backups, disk/RAID health, file integrity, and security anomalies in read-only mode',
+                    '只读监控 NAS 备份任务、磁盘/RAID 健康状态、文件完整性及安全异常告警',
+                    'NAS バックアップ、ディスク/RAID 状態、ファイル整合性、セキュリティ異常を監視',
+                  )}
                 </p>
               </div>
             </div>
@@ -717,12 +730,12 @@ export function NasMonitorWorkspace() {
               value={selectedSiteId}
               onChange={setSelectedSiteId}
               clearValue=""
-              headerTitle="เลือก Site"
-              placeholder="ทุก Site ที่มีสิทธิ์"
+              headerTitle={tx('เลือก Site', 'Select Site', '选择站点', 'サイト選択')}
+              placeholder={tx('ทุก Site ที่มีสิทธิ์', 'All Permitted Sites', '所有有权限站点', '許可された全サイト')}
               className="min-w-[210px]"
               inputClassName="h-9 text-sm"
               options={[
-                { value: '', label: 'ทุก Site ที่มีสิทธิ์' },
+                { value: '', label: tx('ทุก Site ที่มีสิทธิ์', 'All Permitted Sites', '所有有权限站点', '許可された全サイト') },
                 ...(dashboard?.sites || []).map((s) => ({
                   value: s.id,
                   badge: s.siteCode,
@@ -738,7 +751,7 @@ export function NasMonitorWorkspace() {
               className="h-9 px-3 rounded-xl border border-sky-500/30 bg-sky-500/10 hover:bg-sky-500/20 text-sky-400 text-sm font-medium inline-flex items-center gap-1.5"
             >
               <BookOpen className="w-4 h-4" />
-              วิธีใช้งาน
+              {tx('วิธีใช้งาน', 'Guide', '使用指南', 'ガイド')}
             </button>
 
             <button
@@ -747,7 +760,7 @@ export function NasMonitorWorkspace() {
               className="h-9 px-3 rounded-xl border border-[var(--nims-border)] bg-[var(--nims-surface)] hover:bg-white/5 text-sm inline-flex items-center gap-1.5"
             >
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-              รีเฟรช
+              {tx('รีเฟรช', 'Refresh', '刷新', '更新')}
             </button>
           </div>
         </div>
@@ -760,34 +773,34 @@ export function NasMonitorWorkspace() {
             className="text-xs font-semibold text-sky-400 inline-flex items-center gap-1.5 hover:underline"
           >
             <Info className="w-3.5 h-3.5" />
-            เริ่มต้นใช้งานด่วน (4 ขั้นตอน)
+            {tx('เริ่มต้นใช้งานด่วน (4 ขั้นตอน)', 'Quick Start (4 Steps)', '快速入门 (4 步)', 'クイックスタート (4ステップ)')}
             {showQuickGuide ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
           </button>
 
           {showQuickGuide && (
             <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5 text-xs">
               <div className="rounded-xl border border-[var(--nims-border)] bg-[var(--nims-surface)]/80 p-3">
-                <span className="font-bold text-sky-400">1. เพิ่ม NAS ในคลังอุปกรณ์</span>
+                <span className="font-bold text-sky-400">{tx('1. เพิ่ม NAS ในคลังอุปกรณ์', '1. Add NAS to Inventory', '1. 添加 NAS 到设备库', '1. NAS を資産台帳に追加')}</span>
                 <p className="text-[var(--nims-muted)] mt-0.5">
-                  ไปที่เมนู <b>คลังอุปกรณ์ Network</b> แล้วเพิ่มอุปกรณ์โดยเลือกหมวดหมู่ <b>NAS</b>
+                  {tx('ไปที่เมนู คลังอุปกรณ์ Network แล้วเพิ่มอุปกรณ์โดยเลือกหมวดหมู่ NAS', 'Go to Device Inventory and add a device under category NAS', '前往设备库菜单，选择 NAS 类别添加设备', '資産台帳でカテゴリ NAS として機器を追加')}
                 </p>
               </div>
               <div className="rounded-xl border border-[var(--nims-border)] bg-[var(--nims-surface)]/80 p-3">
-                <span className="font-bold text-emerald-400">2. ลงทะเบียน Read-Only</span>
+                <span className="font-bold text-emerald-400">{tx('2. ลงทะเบียน Read-Only', '2. Register Read-Only Profile', '2. 注册只读监控账号', '2. 読み取り専用で登録')}</span>
                 <p className="text-[var(--nims-muted)] mt-0.5">
-                  เข้าแท็บ <b>คลัง NAS</b> เลือก NAS และใส่บัญชี <b>Read-Only</b> (ห้ามใช้ root/admin)
+                  {tx('เข้าแท็บ คลัง NAS เลือก NAS และใส่บัญชี Read-Only (ห้ามใช้ root/admin)', 'Open NAS Inventory tab and enter Read-Only credentials (no root/admin)', '在 NAS 设备库选项卡选择 NAS 并填写只读账号 (禁止 root/admin)', 'NAS 台帳タブで NAS を選び、読み取り専用アカウントを設定')}
                 </p>
               </div>
               <div className="rounded-xl border border-[var(--nims-border)] bg-[var(--nims-surface)]/80 p-3">
-                <span className="font-bold text-amber-400">3. ผูกงาน Backup & ตรวจเช็ก</span>
+                <span className="font-bold text-amber-400">{tx('3. ผูกงาน Backup & ตรวจเช็ก', '3. Add Backup Jobs & Verify', '3. 绑定备份任务与校验', '3. ジョブ登録と整合性確認')}</span>
                 <p className="text-[var(--nims-muted)] mt-0.5">
-                  เพิ่มงานในแท็บ <b>งาน Backup</b> และรันเช็กความสมบูรณ์ SHA-256 แบบ Read-Only
+                  {tx('เพิ่มงานในแท็บ งาน Backup และรันเช็กความสมบูรณ์ SHA-256 แบบ Read-Only', 'Add jobs in Backup Jobs tab and run read-only SHA-256 integrity checks', '在备份任务中添加任务并运行只读 SHA-256 完整性检查', 'ジョブを追加し、読み取り専用 SHA-256 整合性チェックを実行')}
                 </p>
               </div>
               <div className="rounded-xl border border-[var(--nims-border)] bg-[var(--nims-surface)]/80 p-3">
-                <span className="font-bold text-rose-400">4. เฝ้าระวัง & ออกรายงาน</span>
+                <span className="font-bold text-rose-400">{tx('4. เฝ้าระวัง & ออกรายงาน', '4. Monitor & Export Reports', '4. 实时告警与离线报告', '4. 監視とオフライン出力')}</span>
                 <p className="text-[var(--nims-muted)] mt-0.5">
-                  ติดตามแจ้งเตือนความผิดปกติ และดาวน์โหลดรายงาน PDF / CSV / Excel แบบ Offline
+                  {tx('ติดตามแจ้งเตือนความผิดปกติ และดาวน์โหลดรายงาน PDF / CSV / Excel แบบ Offline', 'Track anomaly alerts and export offline PDF / CSV / Excel reports', '跟踪异常告警并离线导出 PDF / CSV / Excel 报告', '異常アラートを監視し PDF / CSV / Excel をオフライン出力')}
                 </p>
               </div>
             </div>
@@ -842,7 +855,7 @@ export function NasMonitorWorkspace() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3.5">
             <div className="rounded-2xl border border-[var(--nims-border)] bg-[var(--nims-surface)] p-4 border-t-2 border-t-sky-500">
               <div className="flex items-center justify-between text-xs text-[var(--nims-muted)]">
-                <span>NAS ทั้งหมด</span>
+                <span>{tx('NAS ทั้งหมด', 'Total NAS', 'NAS 总数', 'NAS 総数')}</span>
                 <HardDrive className="w-4 h-4 text-sky-400" />
               </div>
               <div className="text-2xl font-bold mt-2">{dashboard.kpis.totalNas}</div>
@@ -855,7 +868,7 @@ export function NasMonitorWorkspace() {
 
             <div className="rounded-2xl border border-[var(--nims-border)] bg-[var(--nims-surface)] p-4 border-t-2 border-t-emerald-500">
               <div className="flex items-center justify-between text-xs text-[var(--nims-muted)]">
-                <span>สถานะงาน Backup</span>
+                <span>{tx('สถานะงาน Backup', 'Backup Status', '备份任务状态', 'バックアップ状態')}</span>
                 <Server className="w-4 h-4 text-emerald-400" />
               </div>
               <div className="text-2xl font-bold mt-2 flex items-baseline gap-2">
@@ -864,36 +877,36 @@ export function NasMonitorWorkspace() {
                 <span className="text-rose-400">{dashboard.kpis.backupFailed}</span>
                 <span className="text-xs text-[var(--nims-muted)]">Fail</span>
               </div>
-              <div className="text-xs text-amber-400 mt-1">กำลังทำงาน: {dashboard.kpis.backupRunning}</div>
+              <div className="text-xs text-amber-400 mt-1">{tx('กำลังทำงาน:', 'Running:', '运行中:', '実行中:')} {dashboard.kpis.backupRunning}</div>
             </div>
 
             <div className="rounded-2xl border border-[var(--nims-border)] bg-[var(--nims-surface)] p-4 border-t-2 border-t-amber-500">
               <div className="flex items-center justify-between text-xs text-[var(--nims-muted)]">
-                <span>อายุ Backup ล่าสุด</span>
+                <span>{tx('อายุ Backup ล่าสุด', 'Latest Backup Age', '最近备份耗时', '最新バックアップ経過')}</span>
                 <Clock className="w-4 h-4 text-amber-400" />
               </div>
               <div className="text-2xl font-bold mt-2">
-                {dashboard.kpis.backupAgeHours != null ? `${dashboard.kpis.backupAgeHours} ชม.` : 'N/A'}
+                {dashboard.kpis.backupAgeHours != null ? `${dashboard.kpis.backupAgeHours} ${tx('ชม.', 'h', '小时', '時間')}` : 'N/A'}
               </div>
               <div className="text-[11px] text-[var(--nims-muted)] truncate mt-1">
-                {dashboard.kpis.lastBackupTime ? formatThaiTimeDate(dashboard.kpis.lastBackupTime) : 'ยังไม่มีประวัติ'}
+                {dashboard.kpis.lastBackupTime ? formatThaiTimeDate(dashboard.kpis.lastBackupTime) : tx('ยังไม่มีประวัติ', 'No history yet', '暂无记录', '履歴なし')}
               </div>
             </div>
 
             <div className="rounded-2xl border border-[var(--nims-border)] bg-[var(--nims-surface)] p-4 border-t-2 border-t-cyan-500">
               <div className="flex items-center justify-between text-xs text-[var(--nims-muted)]">
-                <span>พื้นที่ใช้งาน / ทั้งหมด</span>
+                <span>{tx('พื้นที่ใช้งาน / ทั้งหมด', 'Storage Used / Total', '已用空间 / 总容量', '使用容量 / 合計')}</span>
                 <Database className="w-4 h-4 text-cyan-400" />
               </div>
               <div className="text-xl font-bold mt-2">{formatBytes(dashboard.kpis.usedStorageBytes)}</div>
               <div className="text-[11px] text-[var(--nims-muted)] mt-1">
-                จาก {formatBytes(dashboard.kpis.totalCapacityBytes)} (ว่าง {formatBytes(dashboard.kpis.availableStorageBytes)})
+                {tx('จาก', 'of', '共', '/')} {formatBytes(dashboard.kpis.totalCapacityBytes)} ({tx('ว่าง', 'Free', '可用', '空き')} {formatBytes(dashboard.kpis.availableStorageBytes)})
               </div>
             </div>
 
             <div className="rounded-2xl border border-[var(--nims-border)] bg-[var(--nims-surface)] p-4 border-t-2 border-t-indigo-500">
               <div className="flex items-center justify-between text-xs text-[var(--nims-muted)]">
-                <span>RAID & สุขภาพดิสก์</span>
+                <span>{tx('RAID & สุขภาพดิสก์', 'RAID & Disk Health', 'RAID 与磁盘健康', 'RAID & ディスク状態')}</span>
                 <Activity className="w-4 h-4 text-indigo-400" />
               </div>
               <div className="mt-2.5 flex flex-wrap gap-1.5">
@@ -930,12 +943,12 @@ export function NasMonitorWorkspace() {
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <div className="rounded-2xl border border-[var(--nims-border)] bg-[var(--nims-surface)] p-5">
-              <h3 className="text-sm font-semibold mb-4">อัตราการใช้พื้นที่จัดเก็บของ NAS (%)</h3>
+              <h3 className="text-sm font-semibold mb-4">{tx('อัตราการใช้พื้นที่จัดเก็บของ NAS (%)', 'NAS Storage Utilization (%)', 'NAS 存储使用率 (%)', 'NAS ストレージ使用率 (%)')}</h3>
               <div className="h-64">
                 {storageChartData.length === 0 ? (
                   <div className="h-full flex flex-col items-center justify-center text-xs text-[var(--nims-muted)] gap-2">
                     <Database className="w-8 h-8 opacity-40" />
-                    <span>ยังไม่มีข้อมูล Storage Snapshot — ลงทะเบียน NAS เพื่อเริ่มเก็บข้อมูล</span>
+                    <span>{tx('ยังไม่มีข้อมูล Storage Snapshot — ลงทะเบียน NAS เพื่อเริ่มเก็บข้อมูล', 'No storage snapshots yet — register a NAS to begin monitoring', '暂无存储快照 — 请先注册 NAS 设备', 'ストレージスナップショットがありません')}</span>
                   </div>
                 ) : (
                   <ResponsiveContainer width="100%" height="100%">
@@ -959,12 +972,12 @@ export function NasMonitorWorkspace() {
             </div>
 
             <div className="rounded-2xl border border-[var(--nims-border)] bg-[var(--nims-surface)] p-5">
-              <h3 className="text-sm font-semibold mb-4">สัดส่วนผลลัพธ์งาน Backup</h3>
+              <h3 className="text-sm font-semibold mb-4">{tx('สัดส่วนผลลัพธ์งาน Backup', 'Backup Job Status Distribution', '备份任务结果分布', 'バックアップジョブ結果内訳')}</h3>
               <div className="h-64">
                 {backupStatusPie.length === 0 ? (
                   <div className="h-full flex flex-col items-center justify-center text-xs text-[var(--nims-muted)] gap-2">
                     <Server className="w-8 h-8 opacity-40" />
-                    <span>ยังไม่มีงาน Backup ที่ลงทะเบียน</span>
+                    <span>{tx('ยังไม่มีงาน Backup ที่ลงทะเบียน', 'No backup jobs registered yet', '暂未注册备份任务', 'バックアップジョブが未登録です')}</span>
                   </div>
                 ) : (
                   <ResponsiveContainer width="100%" height="100%">
@@ -991,11 +1004,11 @@ export function NasMonitorWorkspace() {
           </div>
 
           <div className="rounded-2xl border border-[var(--nims-border)] bg-[var(--nims-surface)] p-5">
-            <h3 className="text-sm font-semibold mb-3">การแจ้งเตือนความปลอดภัยที่รอตรวจสอบ (Human Review Required)</h3>
+            <h3 className="text-sm font-semibold mb-3">{tx('การแจ้งเตือนความปลอดภัยที่รอตรวจสอบ (Human Review Required)', 'Pending Security Alerts (Human Review Required)', '待处理安全告警 (需人工确认)', '未確認セキュリティアラート (要確認)')}</h3>
             {dashboard.openAlerts.length === 0 ? (
               <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4 text-xs text-emerald-400 flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4" />
-                <span>ไม่พบการแจ้งเตือนผิดปกติในขณะนี้</span>
+                <span>{tx('ไม่พบการแจ้งเตือนผิดปกติในขณะนี้', 'No open security alerts at this time', '当前无异常安全告警', '現在異常アラートはありません')}</span>
               </div>
             ) : (
               <div className="space-y-2.5">
@@ -1037,7 +1050,7 @@ export function NasMonitorWorkspace() {
           >
             <div className="flex items-center gap-2 text-sm font-semibold">
               <Plus className="w-4 h-4 text-sky-400" />
-              ลงทะเบียนอุปกรณ์ NAS จากคลัง NIMS (Read-Only Monitoring)
+              {tx('ลงทะเบียนอุปกรณ์ NAS จากคลัง NIMS (Read-Only Monitoring)', 'Register NAS Device from NIMS Inventory (Read-Only Monitoring)', '从 NIMS 资产库注册 NAS 设备 (只读监控)', 'NIMS 資産台帳から NAS を登録 (読み取り専用監視)')}
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-3">
               <SearchableSelect
@@ -1429,13 +1442,13 @@ export function NasMonitorWorkspace() {
                 />
               )}
               <button type="submit" className="h-9 px-4 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-medium lg:col-span-4">
-                เพิ่ม Backup Job
+                {tx('เพิ่ม Backup Job', 'Add Backup Job', '添加备份任务', 'バックアップジョブ追加')}
               </button>
             </div>
           </form>
 
           <div className="rounded-2xl border border-[var(--nims-border)] bg-[var(--nims-surface)] overflow-x-auto">
-            <div className="p-4 border-b border-[var(--nims-border)] text-sm font-semibold">รายการ Backup Jobs ที่เฝ้าระวัง</div>
+            <div className="p-4 border-b border-[var(--nims-border)] text-sm font-semibold">{tx('รายการ Backup Jobs ที่เฝ้าระวัง', 'Monitored Backup Jobs', '已监控的备份任务列表', '監視中のバックアップジョブ')}</div>
             {lastCheckedFiles && (
               <div className="m-4 rounded-xl border border-sky-500/30 bg-sky-500/10 p-3.5 text-xs space-y-2">
                 <div className="flex items-center justify-between">
@@ -1472,14 +1485,14 @@ export function NasMonitorWorkspace() {
             <table className="w-full text-left text-xs sm:text-sm">
               <thead className="border-b border-[var(--nims-border)] text-[var(--nims-muted)]">
                 <tr>
-                  <th className="p-3.5">ชื่องาน</th>
-                  <th className="p-3.5">ต้นทาง → ปลายทาง</th>
-                  <th className="p-3.5">ประเภท</th>
-                  <th className="p-3.5">สถานะ</th>
-                  <th className="p-3.5">ไฟล์ล่าสุดที่พบ</th>
-                  <th className="p-3.5">ขนาดรวม</th>
-                  <th className="p-3.5">สำเร็จล่าสุด</th>
-                  <th className="p-3.5">จัดการ</th>
+                  <th className="p-3.5">{tx('ชื่องาน', 'Job Name', '任务名称', 'ジョブ名')}</th>
+                  <th className="p-3.5">{tx('ต้นทาง → ปลายทาง', 'Source → Destination', '源 → 目标', '送信元 → 送信先')}</th>
+                  <th className="p-3.5">{tx('ประเภท', 'Type', '类型', '種別')}</th>
+                  <th className="p-3.5">{tx('สถานะ', 'Status', '状态', '状態')}</th>
+                  <th className="p-3.5">{tx('ไฟล์ล่าสุดที่พบ', 'Latest Matched File', '最新匹配文件', '最新一致ファイル')}</th>
+                  <th className="p-3.5">{tx('ขนาดรวม', 'Total Size', '总大小', '合計サイズ')}</th>
+                  <th className="p-3.5">{tx('สำเร็จล่าสุด', 'Last Success', '最近成功', '最終成功')}</th>
+                  <th className="p-3.5">{tx('จัดการ', 'Actions', '操作', '操作')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -2164,17 +2177,19 @@ export function NasMonitorWorkspace() {
       {activeTab === 'reports' && (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {[
-            { id: 'DAILY_BACKUP', title: 'รายงาน Backup รายวัน (Daily)' },
-            { id: 'WEEKLY_BACKUP', title: 'รายงาน Backup รายสัปดาห์ (Weekly)' },
-            { id: 'MONTHLY_BACKUP', title: 'รายงาน Backup รายเดือน (Monthly)' },
-            { id: 'BACKUP_FAILURE', title: 'รายงาน Backup ล้มเหลว (Failure)' },
-            { id: 'NAS_STORAGE', title: 'รายงานสุขภาพ Storage & RAID' },
-            { id: 'SECURITY_INCIDENT', title: 'รายงานเหตุการณ์ความปลอดภัย' },
-            { id: 'BACKUP_INTEGRITY', title: 'รายงานความสมบูรณ์ SHA-256' },
+            { id: 'DAILY_BACKUP', title: tx('รายงาน Backup รายวัน (Daily)', 'Daily Backup Report', '每日备份报告 (Daily)', '日次バックアップレポート') },
+            { id: 'WEEKLY_BACKUP', title: tx('รายงาน Backup รายสัปดาห์ (Weekly)', 'Weekly Backup Report', '每周备份报告 (Weekly)', '週次バックアップレポート') },
+            { id: 'MONTHLY_BACKUP', title: tx('รายงาน Backup รายเดือน (Monthly)', 'Monthly Backup Report', '每月备份报告 (Monthly)', '月次バックアップレポート') },
+            { id: 'BACKUP_FAILURE', title: tx('รายงาน Backup ล้มเหลว (Failure)', 'Backup Failure Report', '备份失败报告 (Failure)', 'バックアップ失敗レポート') },
+            { id: 'NAS_STORAGE', title: tx('รายงานสุขภาพ Storage & RAID', 'Storage & RAID Health Report', '存储与 RAID 健康报告', 'ストレージ・RAID 健全性レポート') },
+            { id: 'SECURITY_INCIDENT', title: tx('รายงานเหตุการณ์ความปลอดภัย', 'Security Incident Report', '安全事件报告', 'セキュリティインシデントレポート') },
+            { id: 'BACKUP_INTEGRITY', title: tx('รายงานความสมบูรณ์ SHA-256', 'SHA-256 Integrity Report', 'SHA-256 完整性报告', 'SHA-256 整合性レポート') },
           ].map((rep) => (
             <div key={rep.id} className="rounded-2xl border border-[var(--nims-border)] bg-[var(--nims-surface)] p-5 space-y-3">
               <div className="font-semibold text-sm">{rep.title}</div>
-              <div className="text-xs text-[var(--nims-muted)]">สร้างไฟล์จากฐานข้อมูลภายใน 100% ไม่ออกอินเทอร์เน็ต</div>
+              <div className="text-xs text-[var(--nims-muted)]">
+                {tx('สร้างไฟล์จากฐานข้อมูลภายใน 100% ไม่ออกอินเทอร์เน็ต', 'Generated 100% offline from local database', '100% 离线从本地数据库生成', 'ローカルDBから100%オフライン生成')}
+              </div>
               <div className="flex flex-wrap gap-2">
                 {(['pdf', 'csv', 'xlsx'] as const).map((fmt) => (
                   <button
@@ -2199,7 +2214,7 @@ export function NasMonitorWorkspace() {
           onSubmit={handleSaveConfig}
           className="rounded-2xl border border-[var(--nims-border)] bg-[var(--nims-surface)] p-5 space-y-4 max-w-4xl"
         >
-          <h3 className="text-sm font-semibold">ตั้งค่าเกณฑ์แจ้งเตือน Storage และความผิดปกติ</h3>
+          <h3 className="text-sm font-semibold">{tx('ตั้งค่าเกณฑ์แจ้งเตือน Storage และความผิดปกติ', 'Storage & Anomaly Alert Thresholds', '存储与异常告警阈值设置', 'ストレージ・異常アラートしきい値設定')}</h3>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
             <label className="space-y-1">
               <span className="text-xs text-[var(--nims-muted)]">Storage Warning (%)</span>
@@ -2286,7 +2301,7 @@ export function NasMonitorWorkspace() {
 
           {canEditConfig && (
             <button type="submit" className="h-9 px-5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-medium">
-              บันทึกการตั้งค่า
+              {tx('บันทึกการตั้งค่า', 'Save Settings', '保存设置', '設定を保存')}
             </button>
           )}
         </form>

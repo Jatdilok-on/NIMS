@@ -56,7 +56,7 @@ An on-premise web application for centralized multi-site network infrastructure 
   - Deploy `nims-agent.mjs` via **Sites → Site Agents → + Add Site Agent** in either **LAN Direct** or **Remote (Cross-Network)** mode with 1-Click installers for both the Probe Agent and Step 1 Relay Bridge.
   - Automatically pings devices per site with live Up/Down LEDs, latency (`ms`), animated diagram link cables, IPAM live indicators, and automatic stale-ping reset when an agent is stopped or deleted.
   - Supports **Cross-Network** deployments using **Notebook Bridge (`agent/relay/nims-relay-bridge.mjs`) + Cloudflare Workers & D1 Relay** for air-gapped servers without opening inbound firewall ports.
-  - See architecture diagrams, flows, RBAC matrix, and capacity specs in [docs/PRESENTATION_FLOW.md](docs/PRESENTATION_FLOW.md).
+  - See architecture diagrams, flows, RBAC matrix, and capacity specs in [docs/PRESENTATION_FLOW.en.md](docs/PRESENTATION_FLOW.en.md).
 
 - **Server / ESXi / VM Resource Monitor (`/server-monitor`)**
   - Real-time **LIVE** tracking of **CPU Utilization**, **RAM Usage**, **Disk Free Space / Datastores**, and **Network Adapter (%)** with configurable screen refresh (`2s` / `3s` / `5s` / `10s`), per-host poll intervals (`2s – 30m`), and live AreaCharts.
@@ -86,7 +86,7 @@ An on-premise web application for centralized multi-site network infrastructure 
   - `deploy-windows-server.ps1` — Registers and launches the `"NIMS Production Server"` Windows Scheduled Task
   - `harden-windows-lan.ps1` / `harden-lan.bat` — LAN production Firewall/NTFS/TLS hardening and Caddy reverse proxy (`Caddyfile.lan.example`)
 - `start-nims.ps1` / `start-nims.bat` — Quick Windows launchers
-- `docs/` — Documentation: [PRESENTATION_FLOW.md](docs/PRESENTATION_FLOW.md), [ARCHITECTURE.md](docs/ARCHITECTURE.md), [INSTALLATION.en.md](docs/INSTALLATION.en.md), [BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md), [API.md](docs/API.md)
+- `docs/` — Documentation: [PRESENTATION_FLOW.en.md](docs/PRESENTATION_FLOW.en.md), [ARCHITECTURE.en.md](docs/ARCHITECTURE.en.md), [INSTALLATION.en.md](docs/INSTALLATION.en.md), [BACKUP_RESTORE.en.md](docs/BACKUP_RESTORE.en.md), [API.en.md](docs/API.en.md)
 - `docker-compose.yml` — Docker Compose setup (MongoDB 7 + Backend + Frontend)
 - `.env.example` — Environment template
 

@@ -23,7 +23,7 @@ const router = Router();
 
 const telemetryIngestSchema = z.object({
   hostname: z.string().max(150).optional().nullable(),
-  osVersion: z.string().max(160).optional().nullable(),
+  osVersion: z.string().max(255).optional().nullable(),
   cpuPct: z.number().min(0).max(100),
   ramPct: z.number().min(0).max(100),
   ramUsedGb: z.number().min(0).max(100000),
