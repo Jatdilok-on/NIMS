@@ -24,7 +24,9 @@ import { apiFetch } from '@/lib/api';
 import { APP_META } from '@/lib/appMeta';
 import { Device } from '@/lib/types';
 import { PreferenceControls } from './PreferenceControls';
+import { NotificationBell } from './NotificationBell';
 import { ChangePasswordModal } from '@/components/auth/ChangePasswordModal';
+import { AlertToastContainer } from '@/components/common/AlertToastContainer';
 
 function RunbookMenuIcon({ className = 'w-5 h-5' }: { className?: string }) {
   return <ClipboardCheck className={className} />;
@@ -499,6 +501,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 {t('header.ipViewerMode')}
               </span>
             )}
+            <NotificationBell
+              canAccessServerMonitor={canAccessServerMonitor}
+              canAccessNasMonitor={canAccessNasMonitor}
+            />
             <PreferenceControls variant="header" />
           </div>
         </header>
@@ -539,6 +545,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           onClose={() => setShowChangePassword(false)}
         />
       )}
+
+      <AlertToastContainer
+        canAccessServerMonitor={canAccessServerMonitor}
+        canAccessNasMonitor={canAccessNasMonitor}
+      />
     </div>
   );
 }

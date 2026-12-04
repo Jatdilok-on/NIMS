@@ -11,6 +11,7 @@ import {
   MapPin,
   Network,
   Radio,
+  ScrollText,
   Server,
   Settings,
   Wrench,
@@ -27,6 +28,7 @@ import { getDiagramThumbnailSrc } from '@/components/diagram/DiagramViewer';
 import { DocumentsPanel } from '@/components/documents/DocumentsPanel';
 import { MaintenancePanel } from '@/components/maintenance/MaintenancePanel';
 import { SiteAgentsPanel } from '@/components/sites/SiteAgentsPanel';
+import { SiteDeviceLogsPanel } from '@/components/sites/SiteDeviceLogsPanel';
 
 type SiteTab =
   | 'overview'
@@ -36,6 +38,7 @@ type SiteTab =
   | 'access'
   | 'documents'
   | 'maintenance'
+  | 'logs'
   | 'agents'
   | 'settings';
 
@@ -44,7 +47,7 @@ export default function SiteDetailPage() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const { user } = useAuth();
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const siteId = String(params.id);
 
   const initialTab = (searchParams.get('tab') as SiteTab) || 'overview';
@@ -121,6 +124,19 @@ export default function SiteDetailPage() {
     },
     { id: 'documents', label: t('sites.tabDocuments'), icon: FileText, show: permissions.canViewDocuments },
     { id: 'maintenance', label: t('sites.tabMaintenance'), icon: Wrench, show: permissions.canViewMaintenance },
+    {
+      id: 'logs',
+      label:
+        lang === 'th'
+          ? 'Log อุปกรณ์'
+          : lang === 'zh'
+            ? '设备日志'
+            : lang === 'ja'
+              ? '機器ログ'
+              : 'Device Logs',
+      icon: ScrollText,
+      show: permissions.canViewInventory,
+    },
     {
       id: 'agents',
       label: t('sites.tabAgents'),
@@ -357,6 +373,10 @@ export default function SiteDetailPage() {
 
       {effectiveTab === 'maintenance' && (
         <MaintenancePanel siteId={site.id} canEdit={permissions.canEditMaintenance} />
+      )}
+
+      {effectiveTab === 'logs' && permissions.canViewInventory && (
+        <SiteDeviceLogsPanel siteId={site.id} siteCode={site.siteCode} />
       )}
 
       {effectiveTab === 'agents' && canAccessSiteAgents && (

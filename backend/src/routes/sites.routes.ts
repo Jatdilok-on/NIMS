@@ -538,6 +538,134 @@ router.get('/:id', async (req, res, next) => {
   }
 });
 
+router.get('/:id/device-logs', async (req, res, next) => {
+  try {
+    const user = req.user!;
+    const siteId = req.params.id;
+    const canView =
+      user.roleCode === RoleCode.SUPER_ADMIN ||
+      (user.sitePermissions.some((p) => p.siteId === siteId) &&
+        hasSitePermission(user, siteId, 'canViewInventory'));
+    if (!canView) {
+      res.status(403).json({ error: 'Access denied to device logs for this site' });
+      return;
+    }
+
+    const filter = String(req.query.filter || 'all');
+    const search = String(req.query.search || '').trim().toLowerCase();
+    const fromRaw = typeof req.query.from === 'string' ? req.query.from.trim() : '';
+    const toRaw = typeof req.query.to === 'string' ? req.query.to.trim() : '';
+    const fromDate = fromRaw ? new Date(fromRaw) : null;
+    const toDate = toRaw ? new Date(toRaw) : null;
+    const createdAtFilter: { gte?: Date; lte?: Date } = {};
+    if (fromDate && !Number.isNaN(fromDate.getTime())) createdAtFilter.gte = fromDate;
+    if (toDate && !Number.isNaN(toDate.getTime())) createdAtFilter.lte = toDate;
+    const page = Math.max(1, Number(req.query.page || 1) || 1);
+    const pageSize = Math.min(100, Math.max(10, Number(req.query.pageSize || 50) || 50));
+
+    const rawLogs = await prisma.auditLog.findMany({
+      where: {
+        siteId,
+        action: {
+          in: [
+            'DEVICE_STATUS_TRANSITION',
+            'CREATE_DEVICE',
+            'UPDATE_DEVICE',
+            'DELETE_DEVICE',
+            'BULK_UPDATE_DEVICES',
+            'BULK_DELETE_DEVICES',
+            'IMPORT_DEVICES',
+          ],
+        },
+        ...(createdAtFilter.gte || createdAtFilter.lte ? { createdAt: createdAtFilter } : {}),
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 1000,
+    });
+
+    const siteDevices = await prisma.device.findMany({
+      where: { siteId },
+      select: {
+        id: true,
+        name: true,
+        managementIp: true,
+        category: true,
+        location: true,
+        vlan: true,
+        status: true,
+        model: true,
+        vendor: true,
+      },
+    });
+    const deviceById = new Map(siteDevices.map((d) => [d.id, d]));
+    const deviceByName = new Map(siteDevices.map((d) => [d.name.toLowerCase(), d]));
+
+    let downCount = 0;
+    let upCount = 0;
+    let changeCount = 0;
+
+    const enrichedLogs = rawLogs.map((row) => {
+      const det = (row.details && typeof row.details === 'object' ? row.details : {}) as Record<string, unknown>;
+      if (row.action === 'DEVICE_STATUS_TRANSITION') {
+        changeCount++;
+        if (det.toStatus === 'OFFLINE') downCount++;
+        if (det.toStatus === 'ONLINE') upCount++;
+      }
+      const dev =
+        (row.deviceId ? deviceById.get(row.deviceId) : undefined) ||
+        (row.deviceName ? deviceByName.get(row.deviceName.toLowerCase()) : undefined);
+      return {
+        ...row,
+        deviceIp: dev?.managementIp || null,
+        deviceCategory: dev?.category || null,
+        deviceLocation: dev?.location || null,
+        deviceVlan: dev?.vlan || null,
+        deviceStatus: dev?.status || null,
+        deviceModel: dev?.model || null,
+        deviceVendor: dev?.vendor || null,
+      };
+    });
+
+    const filtered = enrichedLogs.filter((row) => {
+      const det = (row.details && typeof row.details === 'object' ? row.details : {}) as Record<string, unknown>;
+      if (filter === 'down') {
+        if (row.action !== 'DEVICE_STATUS_TRANSITION' || det.toStatus !== 'OFFLINE') return false;
+      } else if (filter === 'up') {
+        if (row.action !== 'DEVICE_STATUS_TRANSITION' || det.toStatus !== 'ONLINE') return false;
+      } else if (filter === 'transitions') {
+        if (row.action !== 'DEVICE_STATUS_TRANSITION') return false;
+      } else if (filter === 'inventory') {
+        if (row.action === 'DEVICE_STATUS_TRANSITION') return false;
+      }
+
+      if (search) {
+        const hay = `${row.deviceName || ''} ${row.deviceIp || ''} ${row.username || ''} ${row.action} ${JSON.stringify(det)}`.toLowerCase();
+        if (!hay.includes(search)) return false;
+      }
+      return true;
+    });
+
+    const total = filtered.length;
+    const totalPages = Math.max(1, Math.ceil(total / pageSize));
+    const safePage = Math.min(page, totalPages);
+    const start = (safePage - 1) * pageSize;
+    const paged = filtered.slice(start, start + pageSize);
+
+    res.json({
+      logs: paged,
+      pagination: { page: safePage, pageSize, total, totalPages },
+      summary: {
+        totalEvents: rawLogs.length,
+        changeCount,
+        downCount,
+        upCount,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.post('/', requireRoles(RoleCode.SUPER_ADMIN), async (req, res, next) => {
   try {
     const body = siteSchema.parse(req.body);

@@ -231,4 +231,141 @@ router.get('/summary', async (req, res, next) => {
   }
 });
 
+function getPermittedMonitorSiteIds(
+  user: NonNullable<Express.Request['user']>,
+  flag: 'canViewServerMonitor' | 'canViewNasMonitor',
+): string[] | null {
+  if (user.roleCode === RoleCode.SUPER_ADMIN) return null;
+  const isDefaultAllowedRole =
+    user.roleCode === RoleCode.SITE_ADMIN || user.roleCode === RoleCode.NETWORK_ENGINEER;
+  return user.sitePermissions
+    .filter((p) => p[flag] === true || (p[flag] == null && isDefaultAllowedRole))
+    .map((p) => p.siteId);
+}
+
+router.get('/notifications', async (req, res, next) => {
+  try {
+    const user = req.user!;
+    const permittedInventorySiteIds = getPermittedSiteIds(user, 'canViewInventory');
+    const serverSiteIds = getPermittedMonitorSiteIds(user, 'canViewServerMonitor');
+    const nasSiteIds = getPermittedMonitorSiteIds(user, 'canViewNasMonitor');
+
+    const canDevice = permittedInventorySiteIds === null || permittedInventorySiteIds.length > 0;
+    const canServer = serverSiteIds === null || serverSiteIds.length > 0;
+    const canNas = nasSiteIds === null || nasSiteIds.length > 0;
+
+    const since24h = new Date(Date.now() - 24 * 60 * 60 * 1000);
+
+    const [deviceLogs, serverAlerts, nasAlerts, sites] = await Promise.all([
+      canDevice
+        ? prisma.auditLog.findMany({
+            where: {
+              action: 'DEVICE_STATUS_TRANSITION',
+              createdAt: { gte: since24h },
+              ...(permittedInventorySiteIds !== null ? { siteId: { in: permittedInventorySiteIds } } : {}),
+            },
+            orderBy: { createdAt: 'desc' },
+            take: 80,
+          })
+        : Promise.resolve([]),
+      canServer
+        ? prisma.serverResourceAlert.findMany({
+            where: {
+              status: { in: ['OPEN', 'ACKNOWLEDGED'] },
+              ...(serverSiteIds !== null ? { siteId: { in: serverSiteIds } } : {}),
+            },
+            orderBy: { detectedAt: 'desc' },
+            take: 30,
+          })
+        : Promise.resolve([]),
+      canNas
+        ? prisma.nasSecurityAlert.findMany({
+            where: {
+              status: { in: ['OPEN', 'ACKNOWLEDGED', 'INVESTIGATING'] },
+              ...(nasSiteIds !== null ? { siteId: { in: nasSiteIds } } : {}),
+            },
+            orderBy: { detectedAt: 'desc' },
+            take: 30,
+          })
+        : Promise.resolve([]),
+      prisma.site.findMany({
+        select: { id: true, siteCode: true, siteName: true },
+      }),
+    ]);
+
+    const siteMap = new Map(sites.map((s) => [s.id, s]));
+
+    type UnifiedNotification = {
+      key: string;
+      source: 'SERVER' | 'NAS' | 'DEVICE';
+      severity: string;
+      title: string;
+      message: string;
+      detectedAt: string;
+      href: string;
+      siteCode?: string;
+    };
+
+    const deviceItems: UnifiedNotification[] = [];
+    for (const log of deviceLogs) {
+      const details = (log.details ?? {}) as Record<string, unknown>;
+      if (String(details.to || '').toUpperCase() !== 'OFFLINE') continue;
+      const site = log.siteId ? siteMap.get(log.siteId) : undefined;
+      const devName = String(details.deviceName || details.name || 'Device');
+      const ip = details.ip ? String(details.ip) : '';
+      const method = details.method ? String(details.method) : '';
+      const msgParts = [site?.siteCode, ip, method ? `(${method})` : ''].filter(Boolean);
+      deviceItems.push({
+        key: `dev:${log.id}`,
+        source: 'DEVICE',
+        severity: 'CRITICAL',
+        title: `${devName} OFFLINE`,
+        message: msgParts.join(' • ') || 'Device went offline',
+        detectedAt: log.createdAt.toISOString(),
+        href: log.siteId ? `/sites/${log.siteId}?tab=logs` : '/sites',
+        siteCode: site?.siteCode,
+      });
+      if (deviceItems.length >= 25) break;
+    }
+
+    const serverItems: UnifiedNotification[] = serverAlerts.map((a) => ({
+      key: `srv:${a.id}`,
+      source: 'SERVER',
+      severity: a.severity,
+      title: a.title,
+      message: a.message,
+      detectedAt: a.detectedAt.toISOString(),
+      href: '/server-monitor',
+      siteCode: siteMap.get(a.siteId)?.siteCode,
+    }));
+
+    const nasItems: UnifiedNotification[] = nasAlerts.map((a) => ({
+      key: `nas:${a.id}`,
+      source: 'NAS',
+      severity: a.severity,
+      title: a.title,
+      message: a.description,
+      detectedAt: a.detectedAt.toISOString(),
+      href: '/nas-monitor',
+      siteCode: siteMap.get(a.siteId)?.siteCode,
+    }));
+
+    const items = [...serverItems, ...nasItems, ...deviceItems]
+      .sort((a, b) => new Date(b.detectedAt).getTime() - new Date(a.detectedAt).getTime())
+      .slice(0, 50);
+
+    res.json({
+      items,
+      counts: {
+        total: items.length,
+        server: serverItems.length,
+        nas: nasItems.length,
+        device: deviceItems.length,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 export default router;
