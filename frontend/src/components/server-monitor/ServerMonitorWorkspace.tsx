@@ -258,6 +258,13 @@ export function ServerMonitorWorkspace() {
   const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
   const [historyLimit, setHistoryLimit] = useState(60);
 
+  // Host cards search & filter
+  const [hostSearch, setHostSearch] = useState('');
+  const [hostHealthFilter, setHostHealthFilter] = useState<'ALL' | 'HEALTHY' | 'WARNING' | 'CRITICAL' | 'OFFLINE'>('ALL');
+  const [hostPlatformFilter, setHostPlatformFilter] = useState<'ALL' | ServerHostItem['platform']>('ALL');
+  const [deleteTargetHost, setDeleteTargetHost] = useState<ServerHostItem | null>(null);
+  const [deletingHost, setDeletingHost] = useState(false);
+
   // Server Telemetry Logs state
   const [telemetryLogs, setTelemetryLogs] = useState<ServerTelemetryLogRow[]>([]);
   const [logsPagination, setLogsPagination] = useState({ page: 1, pageSize: 50, total: 0, totalPages: 1 });
@@ -645,15 +652,24 @@ export function ServerMonitorWorkspace() {
     }
   }
 
-  async function handleDeleteHost(host: ServerHostItem) {
-    if (!window.confirm(tx(`ยืนยันลบการ Monitor เครื่อง "${host.device.name}"?`, `Remove "${host.device.name}" from Server Monitor?`))) return;
+  async function handleConfirmDeleteHost() {
+    if (!deleteTargetHost) return;
     setErrorMsg(null);
+    setDeletingHost(true);
     try {
-      await apiFetch(`/server-monitor/hosts/${host.id}`, { method: 'DELETE' });
-      setNoticeMsg(tx(`ลบเครื่อง "${host.device.name}" ออกจาก Server Monitor แล้ว`, `Removed "${host.device.name}" from Server Monitor.`));
+      await apiFetch(`/server-monitor/hosts/${deleteTargetHost.id}`, { method: 'DELETE' });
+      setNoticeMsg(
+        tx(
+          `ลบเครื่อง "${deleteTargetHost.device.name}" ออกจาก Server Monitor แล้ว`,
+          `Removed "${deleteTargetHost.device.name}" from Server Monitor.`,
+        ),
+      );
+      setDeleteTargetHost(null);
       await loadAll();
     } catch (err) {
       setErrorMsg(err instanceof ApiError ? err.message : tx('ไม่สามารถลบเครื่องได้', 'Failed to delete host'));
+    } finally {
+      setDeletingHost(false);
     }
   }
 
@@ -942,28 +958,68 @@ export function ServerMonitorWorkspace() {
         <div className="space-y-5">
           {/* KPIs */}
           <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-            <div className="rounded-2xl border border-[var(--nims-border)] bg-[var(--nims-surface)] p-4">
+            <button
+              type="button"
+              onClick={() => setHostHealthFilter('ALL')}
+              className={`text-left rounded-2xl border bg-[var(--nims-surface)] p-4 transition cursor-pointer ${
+                hostHealthFilter === 'ALL'
+                  ? 'border-sky-500/60 ring-1 ring-sky-500/30'
+                  : 'border-[var(--nims-border)] hover:border-sky-500/40'
+              }`}
+            >
               <div className="text-xs text-[var(--nims-muted)]">{tx('เครื่องที่ Monitor', 'Monitored Hosts', '监控主机数', '監視ホスト数')}</div>
               <div className="text-2xl font-bold mt-1">{kpis.totalHosts}</div>
-            </div>
-            <div className="rounded-2xl border border-[var(--nims-border)] bg-[var(--nims-surface)] p-4">
+            </button>
+            <button
+              type="button"
+              onClick={() => setHostHealthFilter((prev) => (prev === 'HEALTHY' ? 'ALL' : 'HEALTHY'))}
+              className={`text-left rounded-2xl border bg-[var(--nims-surface)] p-4 transition cursor-pointer ${
+                hostHealthFilter === 'HEALTHY'
+                  ? 'border-emerald-500/60 ring-1 ring-emerald-500/30'
+                  : 'border-[var(--nims-border)] hover:border-emerald-500/40'
+              }`}
+            >
               <div className="text-xs text-[var(--nims-muted)]">{tx('ปกติ (Healthy)', 'Healthy', '正常 (Healthy)', '正常 (Healthy)')}</div>
               <div className="text-2xl font-bold text-emerald-400 mt-1">{kpis.healthyCount}</div>
-            </div>
-            <div className="rounded-2xl border border-[var(--nims-border)] bg-[var(--nims-surface)] p-4">
+            </button>
+            <button
+              type="button"
+              onClick={() => setHostHealthFilter((prev) => (prev === 'WARNING' ? 'ALL' : 'WARNING'))}
+              className={`text-left rounded-2xl border bg-[var(--nims-surface)] p-4 transition cursor-pointer ${
+                hostHealthFilter === 'WARNING'
+                  ? 'border-amber-500/60 ring-1 ring-amber-500/30'
+                  : 'border-[var(--nims-border)] hover:border-amber-500/40'
+              }`}
+            >
               <div className="text-xs text-[var(--nims-muted)]">{tx('Warning (เหลือง)', 'Warning', '警告 (Warning)', '警告 (Warning)')}</div>
               <div className="text-2xl font-bold text-amber-400 mt-1">{kpis.warningCount}</div>
-            </div>
-            <div className="rounded-2xl border border-[var(--nims-border)] bg-[var(--nims-surface)] p-4">
+            </button>
+            <button
+              type="button"
+              onClick={() => setHostHealthFilter((prev) => (prev === 'CRITICAL' ? 'ALL' : 'CRITICAL'))}
+              className={`text-left rounded-2xl border bg-[var(--nims-surface)] p-4 transition cursor-pointer ${
+                hostHealthFilter === 'CRITICAL'
+                  ? 'border-rose-500/60 ring-1 ring-rose-500/30'
+                  : 'border-[var(--nims-border)] hover:border-rose-500/40'
+              }`}
+            >
               <div className="text-xs text-[var(--nims-muted)]">{tx('Critical (แดง)', 'Critical', '严重 (Critical)', '危険 (Critical)')}</div>
               <div className="text-2xl font-bold text-rose-400 mt-1">{kpis.criticalCount}</div>
-            </div>
-            <div className="rounded-2xl border border-[var(--nims-border)] bg-[var(--nims-surface)] p-4">
+            </button>
+            <button
+              type="button"
+              onClick={() => setHostHealthFilter((prev) => (prev === 'OFFLINE' ? 'ALL' : 'OFFLINE'))}
+              className={`text-left rounded-2xl border bg-[var(--nims-surface)] p-4 transition cursor-pointer ${
+                hostHealthFilter === 'OFFLINE'
+                  ? 'border-slate-400/60 ring-1 ring-slate-400/30'
+                  : 'border-[var(--nims-border)] hover:border-slate-400/40'
+              }`}
+            >
               <div className="text-xs text-[var(--nims-muted)]">Offline / Alerts</div>
               <div className="text-2xl font-bold text-slate-300 mt-1">
                 {kpis.offlineCount} / <span className="text-rose-400">{kpis.openAlerts}</span>
               </div>
-            </div>
+            </button>
           </div>
 
           {/* Register Form */}
@@ -1270,9 +1326,122 @@ export function ServerMonitorWorkspace() {
             );
           })()}
 
-          {/* Host Cards */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            {hosts.map((h) => {
+          {/* Host Search & Filter Bar */}
+          {(() => {
+            const q = hostSearch.trim().toLowerCase();
+            const filteredHosts = hosts.filter((h) => {
+              if (hostHealthFilter !== 'ALL' && h.healthState !== hostHealthFilter) return false;
+              if (hostPlatformFilter !== 'ALL' && h.platform !== hostPlatformFilter) return false;
+              if (!q) return true;
+              const haystack = [
+                h.device.name,
+                h.device.managementIp || '',
+                h.device.site?.siteCode || '',
+                h.device.site?.siteName || '',
+                h.platform,
+                h.healthState,
+                h.hostname || '',
+                h.osVersion || '',
+              ]
+                .join(' ')
+                .toLowerCase();
+              return haystack.includes(q);
+            });
+            const hasActiveFilter =
+              Boolean(q) || hostHealthFilter !== 'ALL' || hostPlatformFilter !== 'ALL';
+
+            return (
+              <>
+                <div className="rounded-2xl border border-[var(--nims-border)] bg-[var(--nims-surface)] p-3 flex flex-wrap items-center gap-2.5">
+                  <div className="relative flex-1 min-w-[220px]">
+                    <Search className="w-4 h-4 text-[var(--nims-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={hostSearch}
+                      onChange={(e) => setHostSearch(e.target.value)}
+                      placeholder={tx(
+                        'ค้นหาชื่อ Server / IP / OS / Site...',
+                        'Search host name / IP / OS / Site...',
+                        '搜索主机名 / IP / 系统 / 站点...',
+                        'ホスト名 / IP / OS / サイトを検索...',
+                      )}
+                      className="w-full h-9 pl-9 pr-8 rounded-xl border border-[var(--nims-border)] bg-transparent text-xs focus:outline-none focus:border-sky-500"
+                    />
+                    {hostSearch && (
+                      <button
+                        type="button"
+                        onClick={() => setHostSearch('')}
+                        aria-label="Clear search"
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--nims-muted)] hover:text-[var(--nims-text)] cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+
+                  <select
+                    value={hostHealthFilter}
+                    onChange={(e) =>
+                      setHostHealthFilter(
+                        e.target.value as 'ALL' | 'HEALTHY' | 'WARNING' | 'CRITICAL' | 'OFFLINE',
+                      )
+                    }
+                    aria-label="Filter by health status"
+                    className="h-9 px-3 rounded-xl border border-[var(--nims-border)] bg-[var(--nims-surface)] text-xs focus:outline-none focus:border-sky-500 cursor-pointer"
+                  >
+                    <option value="ALL">{tx('ทุกสถานะ', 'All Status', '全部状态', 'すべての状態')}</option>
+                    <option value="HEALTHY">HEALTHY ({kpis.healthyCount})</option>
+                    <option value="WARNING">WARNING ({kpis.warningCount})</option>
+                    <option value="CRITICAL">CRITICAL ({kpis.criticalCount})</option>
+                    <option value="OFFLINE">OFFLINE ({kpis.offlineCount})</option>
+                  </select>
+
+                  <select
+                    value={hostPlatformFilter}
+                    onChange={(e) =>
+                      setHostPlatformFilter(
+                        e.target.value as 'ALL' | ServerHostItem['platform'],
+                      )
+                    }
+                    aria-label="Filter by platform"
+                    className="h-9 px-3 rounded-xl border border-[var(--nims-border)] bg-[var(--nims-surface)] text-xs focus:outline-none focus:border-sky-500 cursor-pointer"
+                  >
+                    <option value="ALL">{tx('ทุก Platform', 'All Platforms', '全部平台', 'すべて')}</option>
+                    <option value="WINDOWS_SERVER">Windows Server</option>
+                    <option value="WINDOWS_VM">Windows VM</option>
+                    <option value="LINUX_VM">Linux VM / Server</option>
+                    <option value="VMWARE_ESXI">VMware ESXi</option>
+                    <option value="PHYSICAL_SERVER">Physical Server</option>
+                  </select>
+
+                  <div className="flex items-center gap-2 ml-auto text-xs text-[var(--nims-muted)]">
+                    <span>
+                      {tx(
+                        `แสดง ${filteredHosts.length} / ${hosts.length} เครื่อง`,
+                        `Showing ${filteredHosts.length} / ${hosts.length}`,
+                        `显示 ${filteredHosts.length} / ${hosts.length}`,
+                        `${filteredHosts.length} / ${hosts.length} 件`,
+                      )}
+                    </span>
+                    {hasActiveFilter && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setHostSearch('');
+                          setHostHealthFilter('ALL');
+                          setHostPlatformFilter('ALL');
+                        }}
+                        className="px-2.5 py-1 rounded-lg border border-[var(--nims-border)] hover:bg-slate-500/10 text-xs text-[var(--nims-text)] cursor-pointer"
+                      >
+                        {tx('ล้างตัวกรอง', 'Reset', '重置', 'リセット')}
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Host Cards */}
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  {filteredHosts.map((h) => {
               const cpu = h.lastCpuPct ?? 0;
               const ram = h.lastRamPct ?? 0;
               const disks = h.lastMetricsJson?.disks || [];
@@ -1541,8 +1710,8 @@ export function ServerMonitorWorkspace() {
                           </button>
                           <button
                             type="button"
-                            onClick={() => void handleDeleteHost(h)}
-                            className="px-2 py-1 rounded-lg border border-rose-500/30 text-rose-400 hover:bg-rose-500/10"
+                            onClick={() => setDeleteTargetHost(h)}
+                            className="px-2 py-1 rounded-lg border border-rose-500/30 text-rose-400 hover:bg-rose-500/10 cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -1562,7 +1731,20 @@ export function ServerMonitorWorkspace() {
                 )}
               </div>
             )}
+            {hosts.length > 0 && filteredHosts.length === 0 && (
+              <div className="col-span-full rounded-2xl border border-[var(--nims-border)] bg-[var(--nims-surface)] p-8 text-center text-xs text-[var(--nims-muted)]">
+                {tx(
+                  'ไม่พบเครื่องที่ตรงกับคำค้นหาหรือตัวกรองที่เลือก',
+                  'No hosts match the current search or filters.',
+                  '没有符合搜索或筛选条件的主机',
+                  '検索またはフィルター条件に一致するホストがありません',
+                )}
+              </div>
+            )}
           </div>
+              </>
+            );
+          })()}
         </div>
       )}
 
@@ -2287,6 +2469,80 @@ export function ServerMonitorWorkspace() {
                 <li>For the NIMS server itself, choose <b>NIMS Host (Local)</b> to collect metrics automatically.</li>
               </ol>
             )}
+          </div>
+        </div>
+      )}
+
+      {deleteTargetHost && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => {
+            if (!deletingHost) setDeleteTargetHost(null);
+          }}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border border-[var(--nims-border)] bg-[var(--nims-surface)] shadow-2xl p-5 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="h-10 w-10 rounded-xl bg-rose-500/12 border border-rose-500/25 text-rose-500 flex items-center justify-center shrink-0">
+                  <AlertTriangle className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-[var(--nims-text)]">
+                    {tx('ลบเครื่องออกจาก Monitor', 'Remove Monitored Host', '移除监控主机', '監視ホストを削除')}
+                  </h3>
+                  <p className="text-xs text-[var(--nims-muted)]">
+                    {tx('ยืนยันการลบเครื่องนี้จากระบบ Resource Monitor', 'Permanent host monitor removal', '永久移除此主机监控', 'この監視ホストを削除します')}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={deletingHost}
+                onClick={() => setDeleteTargetHost(null)}
+                className="p-1 rounded-lg text-[var(--nims-muted)] hover:text-[var(--nims-text)] hover:bg-slate-500/10 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="rounded-xl border border-[var(--nims-border)] bg-slate-500/5 px-3.5 py-2.5 space-y-1">
+              <div className="text-sm font-semibold text-[var(--nims-text)]">
+                {deleteTargetHost.device.name}
+              </div>
+              <div className="text-xs font-mono text-[var(--nims-muted)]">
+                {deleteTargetHost.device.site?.siteCode || '-'} • {deleteTargetHost.device.managementIp || '-'} • {deleteTargetHost.platform}
+              </div>
+            </div>
+
+            <p className="text-xs text-[var(--nims-muted)] leading-relaxed">
+              {tx(
+                'ประวัติ Log สถานะ (CPU/RAM/Disk/NIC) และ Alert ของเครื่องนี้ใน Server Monitor จะถูกลบออกทั้งหมด (ข้อมูลเครื่องในคลังอุปกรณ์หลักยังคงอยู่)',
+                'All Server Monitor telemetry history and alerts for this host will be deleted (the device record in Inventory remains).',
+              )}
+            </p>
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                disabled={deletingHost}
+                onClick={() => setDeleteTargetHost(null)}
+                className="px-4 py-2 rounded-xl border border-[var(--nims-border)] bg-[var(--nims-surface)] text-xs font-semibold text-[var(--nims-text)] hover:bg-slate-500/10 cursor-pointer transition"
+              >
+                {tx('ยกเลิก', 'Cancel', '取消', 'キャンセル')}
+              </button>
+              <button
+                type="button"
+                disabled={deletingHost}
+                onClick={() => void handleConfirmDeleteHost()}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white text-xs font-semibold cursor-pointer transition"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>{deletingHost ? tx('กำลังลบ...', 'Deleting...', '删除中...', '削除中...') : tx('ลบ', 'Delete', '删除', '削除')}</span>
+              </button>
+            </div>
           </div>
         </div>
       )}

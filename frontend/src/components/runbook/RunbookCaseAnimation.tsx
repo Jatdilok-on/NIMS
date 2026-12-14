@@ -2,12 +2,14 @@
 
 import React, { useEffect, useId, useMemo, useState } from 'react';
 import {
+  Box,
   Film,
   Pause,
   Play,
   RotateCcw,
 } from 'lucide-react';
 import type { FlowNode } from './RunbookVisualDiagram';
+import { Runbook3DScene } from './Runbook3DScene';
 
 interface EquipmentCaseConfig {
   titleTh: string;
@@ -279,30 +281,119 @@ function RealisticEquipmentSvg({
     );
   }
 
-  // 2. AMR (Autonomous Mobile Robot with LiDAR Scanner Dome, Lifting Deck, Safety Bumper & Ceiling APs)
+  const renderWifiWaveLink = (
+    x1: number,
+    y1: number,
+    x2: number,
+    y2: number,
+    broken: boolean,
+    color = '#0ea5e9',
+  ) => {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const angleDeg = (Math.atan2(dy, dx) * 180) / Math.PI;
+    const waveSteps = [0.22, 0.48, 0.74];
+    return (
+      <g>
+        <line
+          x1={x1}
+          y1={y1}
+          x2={x2}
+          y2={y2}
+          stroke={broken ? '#ef4444' : color}
+          strokeOpacity={broken ? 0.45 : 0.3}
+          strokeWidth="1.8"
+          strokeDasharray="4 5"
+        />
+        {!broken ? (
+          <>
+            {/* Fixed Wi-Fi emitter arcs at AP */}
+            {[8, 14, 20].map((r, i) => (
+              <g key={`emit-${i}`} transform={`translate(${x1}, ${y1}) rotate(${angleDeg})`}>
+                <path
+                  d={`M ${r * 0.6} ${-r * 0.55} A ${r} ${r} 0 0 1 ${r * 0.6} ${r * 0.55}`}
+                  fill="none"
+                  stroke={color}
+                  strokeWidth="2.1"
+                  strokeLinecap="round"
+                  strokeOpacity={0.85 - i * 0.2}
+                />
+              </g>
+            ))}
+            {/* Traveling Wi-Fi wave pulses */}
+            {playing &&
+              waveSteps.map((offset, i) => {
+                const phase = (packetT + offset) % 1;
+                const wx = x1 + dx * phase;
+                const wy = y1 + dy * phase;
+                const r = 8 + phase * 8;
+                const opacity = Math.sin(phase * Math.PI) * 0.95;
+                return (
+                  <g key={`pulse-${i}`} transform={`translate(${wx}, ${wy}) rotate(${angleDeg})`}>
+                    <path
+                      d={`M 0 ${-r * 0.58} A ${r} ${r} 0 0 1 0 ${r * 0.58}`}
+                      fill="none"
+                      stroke={color}
+                      strokeWidth="2.4"
+                      strokeLinecap="round"
+                      strokeOpacity={opacity}
+                    />
+                  </g>
+                );
+              })}
+          </>
+        ) : (
+          <>
+            {[9, 15].map((r, i) => (
+              <g key={`err-${i}`} transform={`translate(${x1}, ${y1}) rotate(${angleDeg})`}>
+                <path
+                  d={`M ${r * 0.6} ${-r * 0.55} A ${r} ${r} 0 0 1 ${r * 0.6} ${r * 0.55}`}
+                  fill="none"
+                  stroke="#ef4444"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeOpacity="0.7"
+                />
+              </g>
+            ))}
+            <g transform={`translate(${(x1 + x2) / 2}, ${(y1 + y2) / 2})`}>
+              <circle r="10" fill="#ef4444" />
+              <path d="M-4 -4 L4 4 M4 -4 L-4 4" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" />
+            </g>
+          </>
+        )}
+      </g>
+    );
+  };
+
+  // 2. AMR (Autonomous Mobile Robot with LiDAR Scanner Dome, Lifting Deck, Safety Bumper & 3 Ceiling APs)
   if (eqKey === 'AMR') {
-    const amrX = isNormal ? 140 + wave * 360 : 350;
+    const amrX = isNormal ? 140 + wave * 400 : 360;
     const apFault = faultStage === 'AP' || faultStage === 'UPSTREAM';
     const unitFault = faultStage === 'ENDPOINT' || faultStage === 'CLIENT';
-    const nearestApX = amrX < 330 ? 185 : 495;
-    const linkBroken = apFault && nearestApX === 495;
+    const apList = [
+      { x: 155, label: 'AP-01', off: false },
+      { x: 360, label: 'AP-02', off: apFault },
+      { x: 565, label: 'AP-03', off: false },
+    ];
+    const nearestAp = apList.reduce((best, cand) =>
+      Math.abs(cand.x - amrX) < Math.abs(best.x - amrX) ? cand : best,
+    );
+    const linkBroken = nearestAp.off;
 
     return (
       <svg viewBox="0 0 720 230" className="w-full h-48 sm:h-56 select-none">
         {defs}
         <rect x="8" y="8" width="704" height="214" rx="14" fill="#f8fafc" className="dark:fill-slate-950/80" stroke="#cbd5e1" strokeOpacity="0.6" />
 
-        {/* Ceiling Truss & Dual Enterprise Wi-Fi 6 APs */}
+        {/* Ceiling Truss & 3 Enterprise Wi-Fi 6 APs */}
         <rect x="36" y="20" width="648" height="8" rx="3" fill="#1e293b" />
-        {[
-          { x: 185, label: 'AP-01', off: false },
-          { x: 495, label: 'AP-02', off: apFault },
-        ].map((ap) => (
+        {apList.map((ap) => (
           <g key={ap.label} transform={`translate(${ap.x}, 32)`} filter={`url(#${uid}-shadow)`}>
-            <rect x="-46" y="0" width="92" height="28" rx="8" fill={`url(#${uid}-ap-white)`} stroke={ap.off ? '#ef4444' : '#0284c7'} strokeWidth="2" />
-            <line x1="-30" y1="0" x2="-34" y2="-12" stroke="#475569" strokeWidth="2.5" strokeLinecap="round" />
-            <line x1="30" y1="0" x2="34" y2="-12" stroke="#475569" strokeWidth="2.5" strokeLinecap="round" />
-            <circle cx="-26" cy="14" r="3.5" fill={ap.off ? '#ef4444' : '#10b981'} />
+            <rect x="-44" y="0" width="88" height="28" rx="8" fill={`url(#${uid}-ap-white)`} stroke={ap.off ? '#ef4444' : '#0284c7'} strokeWidth="2" />
+            <line x1="-28" y1="0" x2="-32" y2="-12" stroke="#475569" strokeWidth="2.5" strokeLinecap="round" />
+            <line x1="28" y1="0" x2="32" y2="-12" stroke="#475569" strokeWidth="2.5" strokeLinecap="round" />
+            <circle cx="-24" cy="14" r="3.5" fill={ap.off ? '#ef4444' : '#10b981'} />
             <text x="6" y="17.5" textAnchor="middle" fontSize="9.5" fontWeight="800" fill="#0f172a" className="font-mono">
               {ap.label}
             </text>
@@ -316,31 +407,8 @@ function RealisticEquipmentSvg({
           <rect key={qx} x={qx} y="168" width="8" height="8" rx="1.5" fill="#0f172a" fillOpacity="0.35" />
         ))}
 
-        {/* Dynamic Wi-Fi Link */}
-        <line
-          x1={nearestApX}
-          y1="60"
-          x2={amrX}
-          y2="132"
-          stroke={linkBroken ? '#ef4444' : '#10b981'}
-          strokeWidth="2.4"
-          strokeDasharray="5 5"
-          className={!linkBroken && playing ? 'nims-runbook-dash' : ''}
-        />
-        {!linkBroken && playing && (
-          <circle
-            cx={nearestApX + (amrX - nearestApX) * packetT}
-            cy={60 + (132 - 60) * packetT}
-            r="4.2"
-            fill="#10b981"
-          />
-        )}
-        {linkBroken && (
-          <g transform={`translate(${(nearestApX + amrX) / 2}, 96)`}>
-            <circle r="10" fill="#ef4444" />
-            <path d="M-4 -4 L4 4 M4 -4 L-4 4" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" />
-          </g>
-        )}
+        {/* Dynamic Wi-Fi Wave Link */}
+        {renderWifiWaveLink(nearestAp.x, 60, amrX, 132, linkBroken, '#0ea5e9')}
 
         {/* Obstacle Carton for Endpoint/Bumper Case */}
         {unitFault && (
@@ -378,34 +446,48 @@ function RealisticEquipmentSvg({
     );
   }
 
-  // 3. SHU (Deep-Lane Radio Pallet Shuttle inside Steel C-Channel Rack)
+  // 3. SHU (Deep-Lane Radio Pallet Shuttle inside Steel C-Channel Rack + 3 Zone APs)
   if (eqKey === 'SHU') {
-    const shuX = isNormal ? 210 + wave * 280 : 410;
+    const shuX = isNormal ? 190 + wave * 320 : 395;
     const apFault = faultStage === 'AP' || faultStage === 'UPSTREAM';
     const rfFault = faultStage === 'CLIENT';
     const unitFault = faultStage === 'ENDPOINT';
+    const shuAps = [
+      { x: 185, label: 'AP-01', off: false },
+      { x: 395, label: 'AP-02', off: apFault },
+      { x: 605, label: 'AP-03', off: false },
+    ];
+    const nearestShuAp = shuAps.reduce((best, cand) =>
+      Math.abs(cand.x - shuX) < Math.abs(best.x - shuX) ? cand : best,
+    );
+    const linkBroken = nearestShuAp.off || rfFault;
 
     return (
       <svg viewBox="0 0 720 230" className="w-full h-48 sm:h-56 select-none">
         {defs}
         <rect x="8" y="8" width="704" height="214" rx="14" fill="#f8fafc" className="dark:fill-slate-950/80" stroke="#cbd5e1" strokeOpacity="0.6" />
 
-        {/* Aisle-Head AP */}
-        <g transform="translate(46, 52)" filter={`url(#${uid}-shadow)`}>
-          <rect x="0" y="0" width="88" height="36" rx="8" fill={`url(#${uid}-ap-white)`} stroke={apFault ? '#ef4444' : '#0284c7'} strokeWidth="2" />
-          <circle cx="14" cy="18" r="3.5" fill={apFault ? '#ef4444' : '#10b981'} />
-          <text x="52" y="21" textAnchor="middle" fontSize="9" fontWeight="800" fill="#0f172a" className="font-mono">
-            Aisle AP
-          </text>
-        </g>
+        {/* Overhead Truss & 3 Zone APs */}
+        <rect x="52" y="18" width="628" height="7" rx="3" fill="#1e293b" />
+        {shuAps.map((ap) => (
+          <g key={ap.label} transform={`translate(${ap.x}, 28)`} filter={`url(#${uid}-shadow)`}>
+            <rect x="-40" y="0" width="80" height="26" rx="7" fill={`url(#${uid}-ap-white)`} stroke={ap.off ? '#ef4444' : '#0284c7'} strokeWidth="2" />
+            <line x1="-24" y1="0" x2="-28" y2="-10" stroke="#475569" strokeWidth="2.2" strokeLinecap="round" />
+            <line x1="24" y1="0" x2="28" y2="-10" stroke="#475569" strokeWidth="2.2" strokeLinecap="round" />
+            <circle cx="-22" cy="13" r="3.2" fill={ap.off ? '#ef4444' : '#10b981'} />
+            <text x="8" y="16.5" textAnchor="middle" fontSize="9" fontWeight="800" fill="#0f172a" className="font-mono">
+              {ap.label}
+            </text>
+          </g>
+        ))}
 
         {/* Deep-Lane Steel C-Channel Rack */}
         <g>
-          {[84, 152].map((ry) => (
+          {[96, 156].map((ry) => (
             <g key={ry}>
-              <rect x="166" y={ry + 18} width="516" height="10" rx="2" fill="#334155" fillOpacity="0.25" stroke="#475569" strokeOpacity="0.4" />
+              <rect x="76" y={ry + 18} width="600" height="10" rx="2" fill="#334155" fillOpacity="0.25" stroke="#475569" strokeOpacity="0.4" />
               {/* Stored Wooden Pallets at Rack Ends */}
-              {[180, 620].map((px) => (
+              {[90, 616].map((px) => (
                 <g key={px}>
                   <rect x={px} y={ry + 12} width="46" height="5" rx="1" fill={`url(#${uid}-wood)`} />
                   <rect x={px + 3} y={ry - 6} width="40" height="18" rx="2" fill="#0ea5e9" fillOpacity="0.22" stroke="#0284c7" strokeOpacity="0.45" />
@@ -415,31 +497,8 @@ function RealisticEquipmentSvg({
           ))}
         </g>
 
-        {/* RF Signal inside deep lane */}
-        <line
-          x1="134"
-          y1="70"
-          x2={shuX - 36}
-          y2="146"
-          stroke={apFault || rfFault ? '#ef4444' : '#06b6d4'}
-          strokeWidth="2.4"
-          strokeDasharray="5 5"
-          className={!apFault && !rfFault && playing ? 'nims-runbook-dash' : ''}
-        />
-        {!apFault && !rfFault && playing && (
-          <circle
-            cx={134 + (shuX - 36 - 134) * packetT}
-            cy={70 + (146 - 70) * packetT}
-            r="4"
-            fill="#06b6d4"
-          />
-        )}
-        {(apFault || rfFault) && (
-          <g transform={`translate(${(134 + shuX - 36) / 2}, 108)`}>
-            <circle r="10" fill="#ef4444" />
-            <path d="M-4 -4 L4 4 M4 -4 L-4 4" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" />
-          </g>
-        )}
+        {/* Wi-Fi Wave Signal inside deep lane */}
+        {renderWifiWaveLink(nearestShuAp.x, 54, shuX - 24, 130, linkBroken, '#06b6d4')}
 
         {/* Realistic Low-Profile Radio Pallet Shuttle */}
         <g transform={`translate(${shuX}, 152)`} filter={`url(#${uid}-shadow)`}>
@@ -465,26 +524,40 @@ function RealisticEquipmentSvg({
     );
   }
 
-  // 4. RGV (Twin-Rail Transfer Car with Roller Conveyor & Onboard MikroTik/Phoenix AP Client)
+  // 4. RGV (Twin-Rail Transfer Car with Roller Conveyor & 3 Overhead APs)
   if (eqKey === 'RGV') {
-    const rgvX = isNormal ? 160 + wave * 380 : 360;
+    const rgvX = isNormal ? 140 + wave * 420 : 360;
     const apFault = faultStage === 'AP' || faultStage === 'UPSTREAM';
     const clientFault = faultStage === 'CLIENT';
     const plcFault = faultStage === 'ENDPOINT';
+    const rgvAps = [
+      { x: 155, label: 'AP-01', off: false },
+      { x: 360, label: 'AP-02', off: apFault },
+      { x: 565, label: 'AP-03', off: false },
+    ];
+    const nearestRgvAp = rgvAps.reduce((best, cand) =>
+      Math.abs(cand.x - rgvX) < Math.abs(best.x - rgvX) ? cand : best,
+    );
+    const linkBroken = nearestRgvAp.off || clientFault;
 
     return (
       <svg viewBox="0 0 720 230" className="w-full h-48 sm:h-56 select-none">
         {defs}
         <rect x="8" y="8" width="704" height="214" rx="14" fill="#f8fafc" className="dark:fill-slate-950/80" stroke="#cbd5e1" strokeOpacity="0.6" />
 
-        {/* Overhead AP */}
-        <g transform="translate(360, 24)" filter={`url(#${uid}-shadow)`}>
-          <rect x="-52" y="0" width="104" height="30" rx="8" fill={`url(#${uid}-ap-white)`} stroke={apFault ? '#ef4444' : '#0284c7'} strokeWidth="2" />
-          <circle cx="-34" cy="15" r="3.5" fill={apFault ? '#ef4444' : '#10b981'} />
-          <text x="8" y="18.5" textAnchor="middle" fontSize="9.5" fontWeight="800" fill="#0f172a" className="font-mono">
-            Zone AP
-          </text>
-        </g>
+        {/* Overhead Truss & 3 Trackside APs */}
+        <rect x="36" y="18" width="648" height="7" rx="3" fill="#1e293b" />
+        {rgvAps.map((ap) => (
+          <g key={ap.label} transform={`translate(${ap.x}, 28)`} filter={`url(#${uid}-shadow)`}>
+            <rect x="-44" y="0" width="88" height="28" rx="8" fill={`url(#${uid}-ap-white)`} stroke={ap.off ? '#ef4444' : '#0284c7'} strokeWidth="2" />
+            <line x1="-28" y1="0" x2="-32" y2="-10" stroke="#475569" strokeWidth="2.2" strokeLinecap="round" />
+            <line x1="28" y1="0" x2="32" y2="-10" stroke="#475569" strokeWidth="2.2" strokeLinecap="round" />
+            <circle cx="-24" cy="14" r="3.5" fill={ap.off ? '#ef4444' : '#10b981'} />
+            <text x="6" y="17.5" textAnchor="middle" fontSize="9.5" fontWeight="800" fill="#0f172a" className="font-mono">
+              {ap.label}
+            </text>
+          </g>
+        ))}
 
         {/* Heavy-Duty Twin I-Beam Steel Rails + Sleepers */}
         <rect x="44" y="156" width="632" height="5" rx="1.5" fill="#475569" />
@@ -493,31 +566,8 @@ function RealisticEquipmentSvg({
           <rect key={i} x={60 + i * 35} y="156" width="4" height="31" fill="#94a3b8" fillOpacity="0.45" />
         ))}
 
-        {/* RF Link AP <-> RGV Onboard Client */}
-        <line
-          x1="360"
-          y1="54"
-          x2={rgvX + 26}
-          y2="108"
-          stroke={apFault || clientFault ? '#ef4444' : '#8b5cf6'}
-          strokeWidth="2.4"
-          strokeDasharray="6 5"
-          className={!apFault && !clientFault && playing ? 'nims-runbook-dash' : ''}
-        />
-        {!apFault && !clientFault && playing && (
-          <circle
-            cx={360 + (rgvX + 26 - 360) * packetT}
-            cy={54 + (108 - 54) * packetT}
-            r="4.2"
-            fill="#8b5cf6"
-          />
-        )}
-        {(apFault || clientFault) && (
-          <g transform={`translate(${(360 + rgvX + 26) / 2}, 81)`}>
-            <circle r="10" fill="#ef4444" />
-            <path d="M-4 -4 L4 4 M4 -4 L-4 4" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" />
-          </g>
-        )}
+        {/* Wi-Fi Wave Link AP <-> RGV Onboard Client */}
+        {renderWifiWaveLink(nearestRgvAp.x, 56, rgvX + 26, 108, linkBroken, '#8b5cf6')}
 
         {/* Realistic RGV Transfer Car */}
         <g transform={`translate(${rgvX}, 152)`} filter={`url(#${uid}-shadow)`}>
@@ -846,6 +896,7 @@ export function RunbookCaseAnimation({
   const eqKey = getNormalizedEquipmentKey(guideId, iconType);
   const titleCfg = CASE_TITLES[eqKey] || CASE_TITLES.PLC_MAIN;
   const [playing, setPlaying] = useState(true);
+  const [viewMode, setViewMode] = useState<'3d' | '2d'>('3d');
 
   const faultStage = useMemo(
     () => resolveFaultStage(failedNode, failedIdx, diagramNodes.length),
@@ -874,6 +925,31 @@ export function RunbookCaseAnimation({
         </div>
 
         <div className="flex items-center gap-1.5 print:hidden">
+          <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-0.5">
+            <button
+              type="button"
+              onClick={() => setViewMode('3d')}
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold transition cursor-pointer ${
+                viewMode === '3d'
+                  ? 'bg-sky-600 text-white shadow-xs'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <Box className="h-3 w-3" />
+              <span>3D</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('2d')}
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold transition cursor-pointer ${
+                viewMode === '2d'
+                  ? 'bg-sky-600 text-white shadow-xs'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <span>2D</span>
+            </button>
+          </div>
           {failedIdx !== null && onSyncFailedIdx && (
             <button
               type="button"
@@ -927,8 +1003,12 @@ export function RunbookCaseAnimation({
         })}
       </div>
 
-      {/* Realistic Hardware SVG Simulation */}
-      <RealisticEquipmentSvg eqKey={eqKey} faultStage={faultStage} playing={playing} />
+      {/* 3D Interactive or 2D Hardware Simulation */}
+      {viewMode === '3d' ? (
+        <Runbook3DScene eqKey={eqKey} faultStage={faultStage} playing={playing} isTh={isTh} />
+      ) : (
+        <RealisticEquipmentSvg eqKey={eqKey} faultStage={faultStage} playing={playing} />
+      )}
     </div>
   );
 }
