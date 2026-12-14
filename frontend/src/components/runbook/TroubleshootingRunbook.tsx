@@ -10,9 +10,11 @@ import {
   Camera,
   Check,
   CheckCircle2,
+  ChevronDown,
   ClipboardCheck,
   Copy,
   Cpu,
+  ExternalLink,
   HardDrive,
   Network,
   Pencil,
@@ -34,7 +36,8 @@ import { apiFetch, ApiError, apiUploadWithProgress, copyTextSafe } from '@/lib/a
 import { useAuth } from '@/lib/auth-context';
 import { getDeviceLedClass, isDeviceAgentLive } from '@/lib/deviceTelemetry';
 import { useI18n } from '@/lib/i18n';
-import { Device, Site } from '@/lib/types';
+import { Device, DiagramItem, Site } from '@/lib/types';
+import { DiagramEditor } from '@/components/diagram/DiagramEditor';
 import { RunbookVisualDiagram, parsePathToNodes } from './RunbookVisualDiagram';
 import { RunbookCaseAnimation } from './RunbookCaseAnimation';
 
@@ -130,6 +133,36 @@ function linesToArray(raw: string): string[] {
     .filter(Boolean);
 }
 
+function getSixPointGuidePath(guide: RunbookGuide, isTh: boolean): string {
+  const id = (guide.id || '').toUpperCase();
+  if (id === 'SRM') {
+    return isTh
+      ? 'WMS Server → WCS Server → Switch / Main PLC → AP (ฝั่งเสา/ผนัง) → Edge AP (Bridge CL) → Edge PLC (บนเครน)'
+      : 'WMS Server → WCS Server → Switch / Main PLC → AP (Fixed) → Edge AP (Bridge CL) → Edge PLC (Crane)';
+  }
+  if (id === 'AMR') {
+    return isTh
+      ? 'WMS Server → WCS Server → Switch / Main PLC → AP (โซนวิ่ง) → Edge AP (บนรถ AMR) → Edge PLC (รถ AMR)'
+      : 'WMS Server → WCS Server → Switch / Main PLC → AP (Zone) → Edge AP (Onboard AMR) → Edge PLC (AMR)';
+  }
+  if (id === 'SHU') {
+    return isTh
+      ? 'WMS Server → WCS Server → Switch (ไม่มี Main PLC) → AP (ซอย Rack) → Edge AP (บนรถ SHU) → Edge PLC (Shuttle)'
+      : 'WMS Server → WCS Server → Switch (No Main PLC) → AP (Aisle) → Edge AP (Onboard SHU) → Edge PLC (Shuttle)';
+  }
+  if (id === 'RGV') {
+    return isTh
+      ? 'WMS Server → WCS Server → Switch / Main PLC → AP (ข้างราง) → Edge AP (hAP ax2 / Phoenix / RUTX10) → Edge PLC (รถ RGV)'
+      : 'WMS Server → WCS Server → Switch / Main PLC → AP (Trackside) → Edge AP (Client) → Edge PLC (RGV)';
+  }
+  if (id === 'PLC_MAIN') {
+    return isTh
+      ? 'WMS Server → WCS Server → Core Switch → Main PLC → ตู้ควบคุมปลายทาง (CVY / Lift LAN ตรง) → Edge PLC'
+      : 'WMS Server → WCS Server → Core Switch → Main PLC → Target Cabinet (CVY / Lift Direct LAN) → Edge PLC';
+  }
+  return isTh ? guide.thPath : guide.enPath;
+}
+
 export function TroubleshootingRunbook() {
   const { user } = useAuth();
   const { lang, t } = useI18n();
@@ -148,10 +181,36 @@ export function TroubleshootingRunbook() {
   const [loadingGuides, setLoadingGuides] = useState(true);
   const [diagramDirection, setDiagramDirection] = useState<'PING' | 'FIELD'>('PING');
   const [diagramFailedIdx, setDiagramFailedIdx] = useState<number | null>(null);
+  const [showAdvancedBasics, setShowAdvancedBasics] = useState(false);
+  const [selectedAsrsPoint, setSelectedAsrsPoint] = useState<string | null>(null);
+  const [asrsFlowPreset, setAsrsFlowPreset] = useState<'SRM' | 'SHU' | 'AMR_RGV' | 'CVY_LIFT'>('SRM');
+
+  useEffect(() => {
+    if (selectedGuideId === 'SHU') setAsrsFlowPreset('SHU');
+    else if (selectedGuideId === 'AMR' || selectedGuideId === 'RGV') setAsrsFlowPreset('AMR_RGV');
+    else if (selectedGuideId === 'PLC_MAIN') setAsrsFlowPreset('CVY_LIFT');
+    else setAsrsFlowPreset('SRM');
+  }, [selectedGuideId]);
+
+  const ASRS_POINT_IDS = ['WMS', 'WCS', 'MAIN_PLC', 'AP', 'EDGE_AP', 'EDGE_PLC'] as const;
 
   useEffect(() => {
     setDiagramFailedIdx(null);
+    setSelectedAsrsPoint(null);
   }, [selectedGuideId]);
+
+  const syncStageSelection = useCallback(
+    (nextIdx: number | null) => {
+      setDiagramFailedIdx(nextIdx);
+      if (nextIdx === null) {
+        setSelectedAsrsPoint(null);
+        return;
+      }
+      const rawIdx = diagramDirection === 'PING' ? nextIdx : ASRS_POINT_IDS.length - 1 - nextIdx;
+      setSelectedAsrsPoint(ASRS_POINT_IDS[rawIdx] ?? null);
+    },
+    [diagramDirection],
+  );
 
   // Modal state for Easy Add / Edit
   const [editingGuide, setEditingGuide] = useState<RunbookGuide | 'NEW' | null>(null);
@@ -165,6 +224,8 @@ export function TroubleshootingRunbook() {
   // Escalation Ticket Builder & Live IP Helper state
   const [sites, setSites] = useState<Site[]>([]);
   const [siteDevices, setSiteDevices] = useState<Device[]>([]);
+  const [siteDiagrams, setSiteDiagrams] = useState<DiagramItem[]>([]);
+  const [previewDiagram, setPreviewDiagram] = useState<DiagramItem | null>(null);
   const [siteId, setSiteId] = useState('');
   const [lookupSearch, setLookupSearch] = useState('');
   const [copiedPingIp, setCopiedPingIp] = useState<string | null>(null);
@@ -223,10 +284,13 @@ export function TroubleshootingRunbook() {
   useEffect(() => {
     if (!siteId) {
       setSiteDevices([]);
+      setSiteDiagrams([]);
+      setPreviewDiagram(null);
       setSelectedDeviceId('');
       return;
     }
     let cancelled = false;
+    setPreviewDiagram(null);
     setSelectedDeviceId('');
     const fetchDevices = () => {
       apiFetch<{ devices: Device[] }>(`/devices?siteId=${encodeURIComponent(siteId)}`)
@@ -237,6 +301,13 @@ export function TroubleshootingRunbook() {
           if (!cancelled) setSiteDevices([]);
         });
     };
+    apiFetch<{ diagrams?: DiagramItem[] }>(`/diagrams?siteId=${encodeURIComponent(siteId)}`)
+      .then((res) => {
+        if (!cancelled) setSiteDiagrams(res.diagrams || []);
+      })
+      .catch(() => {
+        if (!cancelled) setSiteDiagrams([]);
+      });
     fetchDevices();
     const timer = window.setInterval(() => {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
@@ -521,168 +592,257 @@ export function TroubleshootingRunbook() {
               {t('runbook.resetDefaults')}
             </button>
           )}
-          <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-0.5 text-xs font-semibold">
+          {viewMode === 'TICKET' && (
             <button
               type="button"
               onClick={() => setViewMode('GUIDE')}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md cursor-pointer transition ${
-                viewMode === 'GUIDE'
-                  ? 'bg-blue-600 text-white shadow-sm'
-                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-              }`}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm cursor-pointer"
             >
               <Wrench className="h-3.5 w-3.5" />
               {t('runbook.tabGuide')}
             </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('TICKET')}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md cursor-pointer transition ${
-                viewMode === 'TICKET'
-                  ? 'bg-emerald-600 text-white shadow-sm'
-                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-              }`}
-            >
-              <Network className="h-3.5 w-3.5" />
-              {t('runbook.tabTicket')}
-            </button>
-          </div>
+          )}
         </div>
       </div>
 
       {viewMode === 'GUIDE' ? (
         <>
-          {/* Step 1: Scope Triage */}
-          <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 print:p-3 space-y-3 print:space-y-2 break-inside-avoid">
-            <h2 className="text-sm font-bold flex items-center gap-2">
-              <AlertTriangle className="h-4 w-4 text-amber-500" />
-              {t('runbook.step0Title')}
-            </h2>
-            <div className="grid grid-cols-1 md:grid-cols-3 print:grid-cols-3 gap-3 print:gap-2 text-xs">
-              <div className="p-3 rounded-lg border border-blue-200 dark:border-blue-900/60 bg-blue-50/50 dark:bg-blue-950/30">
-                <div className="font-bold text-blue-700 dark:text-blue-300 mb-1">
-                  1. {t('runbook.scopeSingle')}
-                </div>
-                <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
+          {/* Single-Step Beginner-Friendly Check Panel */}
+          <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 space-y-3.5 print:space-y-2 break-inside-avoid">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm sm:text-base font-bold flex items-center gap-2 text-slate-900 dark:text-slate-100">
+                  <Wrench className="h-4 w-4 text-blue-600" />
                   {isTh
-                    ? 'เช่น AMR 1 คัน หรือ SRM 01 ตัวเดียว → มักเกิดจากไฟเครื่อง/แบต/E-Stop, สาย LAN เส้นสั้นบนตัวเครื่อง, หรือ AP Client ตัวนั้นหลุด'
-                    : 'e.g. 1 AMR or 1 SRM crane → usually isolated to unit power/E-Stop, onboard patch cable, or that specific AP Client.'}
-                </p>
-              </div>
-              <div className="p-3 rounded-lg border border-amber-200 dark:border-amber-900/60 bg-amber-50/50 dark:bg-amber-950/30">
-                <div className="font-bold text-amber-700 dark:text-amber-300 mb-1">
-                  2. {t('runbook.scopeZone')}
-                </div>
-                <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
+                    ? 'เช็กอุปกรณ์ง่ายๆ ในขั้นตอนเดียว'
+                    : '1-Step Quick Check'}
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
                   {isTh
-                    ? 'เช่น AMR หยุดพร้อมกันหลายคัน หรือ Shuttle หยุดทั้งโซน → มักเกิดจาก Access Point โซนนั้นดับ, Access Switch, หรือ PLC Main'
-                    : 'e.g. multiple AMRs or entire Shuttle aisle offline → check zone Access Point (PoE), zone Access Switch, or PLC Main.'}
-                </p>
-              </div>
-              <div className="p-3 rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50/50 dark:bg-red-950/30">
-                <div className="font-bold text-red-700 dark:text-red-300 mb-1">
-                  3. {t('runbook.scopeFactory')}
-                </div>
-                <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
-                  {isTh
-                    ? 'ทุกโซนหยุดพร้อมกัน → รีบตรวจ Core Switch, Gateway (เช่น .80.1 / .81.1 / .88.1) และ Server WMS / WCS ก่อน'
-                    : 'All zones down together → inspect Core Switch, VLAN Gateways, and WMS / WCS host server first.'}
+                    ? 'ไม่ต้องมีความรู้ IT ก็เช็กเบื้องต้นได้ทันที — เลือกอุปกรณ์ที่มีปัญหาด้านล่าง'
+                    : 'No IT background required — pick the affected device below to see what to check'}
                 </p>
               </div>
             </div>
-          </div>
 
-          {/* Step 2: 4-Stage Sequential Ping */}
-          <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 print:p-3 space-y-3 print:space-y-2 break-inside-avoid">
-            <div>
-              <h2 className="text-sm font-bold flex items-center gap-2">
-                <Server className="h-4 w-4 text-cyan-600" />
-                {t('runbook.step1Title')}
-              </h2>
-              <p className="text-xs text-slate-500 mt-0.5">{t('runbook.step1Hint')}</p>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 print:grid-cols-4 gap-2.5 print:gap-2 text-xs">
+            {/* Plain-Language Quick Symptom / Device Selector */}
+            <div className="flex flex-wrap gap-1.5 text-xs print:hidden">
               {[
-                {
-                  step: '1',
-                  title: 'Gateway / PLC Main',
-                  sub: isTh ? 'เช็ก Core / Switch หลักและเส้นสายตู้ควบคุม' : 'Verify core switch & wired main PLC',
-                  color: 'border-slate-300 dark:border-slate-700',
-                },
-                {
-                  step: '2',
-                  title: 'Access Point / Bridge AP',
-                  sub: isTh ? 'เช็กไฟ PoE และตัวกระจายสัญญาณฝั่งผนัง' : 'Verify PoE & fixed AP/Bridge side',
-                  color: 'border-cyan-300 dark:border-cyan-800',
-                },
-                {
-                  step: '3',
-                  title: 'AP Client / Bridge CL',
-                  sub: isTh ? 'เช็กลิงก์ Wi-Fi ถึงตัวรับบนเครน / รถ Shuttle' : 'Verify wireless reach to moving vehicle',
-                  color: 'border-amber-300 dark:border-amber-800',
-                },
-                {
-                  step: '4',
-                  title: 'End Device (PLC / AMR / Barcode)',
-                  sub: isTh ? 'เช็กสายบนตัวรถ/เครน และไฟเลี้ยงปลายทาง' : 'Verify onboard LAN & device health',
-                  color: 'border-emerald-300 dark:border-emerald-800',
-                },
-              ].map((s, idx) => (
-                <div
-                  key={s.step}
-                  className={`relative rounded-lg border ${s.color} p-3 bg-slate-50/60 dark:bg-slate-800/40`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="inline-flex items-center justify-center h-5 w-5 rounded-full bg-blue-600 text-white text-[11px] font-bold">
-                      {s.step}
-                    </span>
-                    {idx < 3 && <ArrowRight className="hidden lg:block h-4 w-4 text-slate-400" />}
-                  </div>
-                  <div className="font-bold mt-2">{s.title}</div>
-                  <div className="text-slate-500 dark:text-slate-400 mt-0.5">{s.sub}</div>
-                </div>
-              ))}
+                { targetId: 'SRM', text: isTh ? '🏗️ เครน SRM หยุด' : '🏗️ Crane SRM' },
+                { targetId: 'AMR', text: isTh ? '🤖 รถ AMR หยุด' : '🤖 AMR / AGV' },
+                { targetId: 'SHU', text: isTh ? '🚋 รถ Shuttle หยุด' : '🚋 Shuttle (SHU)' },
+                { targetId: 'RGV', text: isTh ? '🚃 รถ RGV หยุด' : '🚃 RGV' },
+                { targetId: 'PLC_MAIN', text: isTh ? '🏭 ตู้ PLC Main' : '🏭 PLC Main' },
+              ]
+                .filter((btn) => guides.some((g) => g.id === btn.targetId))
+                .map((btn) => (
+                  <button
+                    key={btn.targetId}
+                    type="button"
+                    onClick={() => setSelectedGuideId(btn.targetId)}
+                    className={`px-3 py-2 rounded-xl border text-xs font-semibold cursor-pointer transition ${
+                      activeGuide?.id === btn.targetId
+                        ? 'bg-blue-600 border-blue-600 text-white shadow-sm'
+                        : 'border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200'
+                    }`}
+                  >
+                    {btn.text}
+                  </button>
+                ))}
             </div>
+
+            {/* Interactive 6-Point ASRS Flow (Auto-Adapts to Device Type) */}
+            {(() => {
+              const isShuttle = asrsFlowPreset === 'SHU';
+              const isCvyLift = asrsFlowPreset === 'CVY_LIFT';
+              const isAmrRgv = asrsFlowPreset === 'AMR_RGV';
+
+              const points = [
+                {
+                  id: 'WMS',
+                  title: '1. WMS Server',
+                  sub: isTh ? 'หน้าเว็บจัดการคลัง' : 'Warehouse Web',
+                  skipped: false,
+                  skipReason: '',
+                  checkTh: 'เปิดหน้าเว็บ WMS ดูว่ากดรับ/เบิกงานได้ปกติไหม และงานค้างที่สถานะไหน',
+                  escalateTh: 'ถ้าหน้าเว็บ WMS ล่ม/ค้าง → แจ้งทีม Software / WMS',
+                },
+                {
+                  id: 'WCS',
+                  title: '2. WCS Server',
+                  sub: isTh ? 'ตัวกลางสั่งงานเครื่องจักร' : 'Task Dispatcher',
+                  skipped: false,
+                  skipReason: '',
+                  checkTh: 'ดูในหน้า WCS ว่ามีคิวงานส่งลงไปหาเครื่องจักรหรือขึ้น Error สีแดงหรือไม่',
+                  escalateTh: 'ถ้า WCS ไม่ส่งงาน / Service ดับ → แจ้งทีม WCS / IT',
+                },
+                {
+                  id: 'MAIN_PLC',
+                  title: isShuttle ? '3. Switch (ไม่มี Main PLC)' : '3. Switch / Main PLC',
+                  sub: isShuttle
+                    ? isTh
+                      ? 'Switch ส่งตรงไป AP (ไม่ผ่าน Main PLC)'
+                      : 'Switch direct to AP (no Main PLC)'
+                    : isTh
+                      ? 'ตู้ควบคุมหลัก & ตัวแยก LAN'
+                      : 'Main PLC & Switch',
+                  skipped: false,
+                  skipReason: '',
+                  checkTh: isShuttle
+                    ? 'SHU ไม่มี Main PLC — เช็กไฟและสาย LAN/PoE ที่ Switch ซึ่งวิ่งตรงไปหา AP ของซอย Rack'
+                    : 'เดินดูหน้าตู้ Main PLC: ไฟ RUN ต้องติดเขียว (ถ้าแดง = กด E-Stop หรือ Safety ประตูเปิดอยู่)',
+                  escalateTh: isShuttle
+                    ? 'ถ้าไฟพอร์ต Switch ดับหรือ Switch ค้าง → แจ้งทีม Network'
+                    : 'ถ้าไฟตู้ติดปกติแต่สั่งงานไม่ได้ → แจ้งทีม Network / Automation',
+                },
+                {
+                  id: 'AP',
+                  title: '4. AP (ฝั่งเสา/ผนัง)',
+                  sub: isTh ? 'ตัวกระจายสัญญาณ Wi-Fi' : 'Zone Access Point',
+                  skipped: isCvyLift,
+                  skipReason: isTh ? 'CVY/Lift เดินสาย LAN ตรง' : 'Direct LAN',
+                  checkTh: 'มองขึ้นไปที่ตัว AP บนเสา/ผนัง: ไฟต้องติดเขียว (ถ้าไฟดับ = สาย LAN/PoE จาก Switch หลุดหรือดับ)',
+                  escalateTh: 'ถ้าไฟ AP ดับ หรือดับพร้อมกันหลายตัวในโซน → แจ้งทีม Network เช็กพอร์ต PoE',
+                },
+                {
+                  id: 'EDGE_AP',
+                  title: '5. Edge AP (บนเครื่อง)',
+                  sub: isTh ? 'ตัวรับ Wi-Fi บนเครน/รถ' : 'Onboard Client/Bridge',
+                  skipped: isCvyLift,
+                  skipReason: isTh ? 'CVY/Lift เดินสาย LAN ตรง' : 'Direct LAN',
+                  checkTh: 'ดูไฟบนตัวรับ Wi-Fi ที่ติดอยู่บนเครน/รถ (Bridge CL / RUTX / Phoenix): ไฟ Power + Wi-Fi ต้องติด',
+                  escalateTh: 'ถ้าไฟ Power ดับเช็กไฟเลี้ยงบนรถ, ถ้าไฟติดแต่สัญญาณขาด → แจ้งทีม Network',
+                },
+                {
+                  id: 'EDGE_PLC',
+                  title: '6. Edge PLC / ตัวเครื่อง',
+                  sub: isTh ? 'PLC / กล่องบนตัวเครื่อง' : 'Device Controller',
+                  skipped: false,
+                  skipReason: '',
+                  checkTh: 'เช็กเบรกเกอร์ตัวเครื่อง, ปุ่ม E-Stop, แบตเตอรี่ (AMR/SHU) และสาย LAN เส้นสั้นที่เสียบเข้า PLC',
+                  escalateTh: 'ถ้าไฟเลี้ยงปกติและไม่ได้กด E-Stop แต่ยังไม่ขยับ → แจ้งทีมซ่อมบำรุง / Network',
+                },
+              ];
+
+              const activePoint = points.find((p) => p.id === selectedAsrsPoint) || null;
+
+              return (
+                <div className="rounded-xl border border-orange-200/80 dark:border-orange-900/50 bg-orange-50/40 dark:bg-orange-950/15 p-3.5 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <div className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                        <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-orange-500 text-white text-[11px] font-bold">
+                          6
+                        </span>
+                        {isTh
+                          ? '6 จุดหลักระบบ ASRS ที่ต้องเช็ก (คลิกจุดที่สงสัยเพื่อดูวิธีเช็ก)'
+                          : '6 Key ASRS Checkpoints (Click Any Box)'}
+                      </div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                        {isCvyLift
+                          ? isTh
+                            ? 'โหมด CVY / Lift: เดินสาย LAN ตรงจาก Switch (ข้ามจุด 4 และ 5 อัตโนมัติ)'
+                            : 'CVY / Lift Mode: Direct LAN from Switch (skips AP & Edge AP)'
+                          : isShuttle
+                            ? isTh
+                              ? 'โหมด SHU (Shuttle): Switch วิ่งตรงไปหา AP → Edge AP → Shuttle (ไม่มี Main PLC)'
+                              : 'SHU Mode: Switch → AP → Edge AP → Shuttle (No Main PLC)'
+                            : isAmrRgv
+                              ? isTh
+                                ? 'โหมด AMR / RGV: รถวิ่งรับ Wi-Fi ผ่าน AP หลายจุดในโซน'
+                                : 'AMR / RGV Mode: Roams across Zone APs'
+                              : isTh
+                                ? 'โหมด SRM: ไล่เช็กเรียงจาก 1 → 6 (จำแค่ 6 จุดนี้พอ!)'
+                                : 'SRM Mode: Follow checkpoints 1 → 6'}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap gap-1 text-[11px] print:hidden">
+                      {[
+                        { id: 'SRM' as const, label: 'SRM', guide: 'SRM' },
+                        { id: 'AMR_RGV' as const, label: 'AMR / RGV', guide: 'AMR' },
+                        { id: 'SHU' as const, label: 'SHU (Shuttle)', guide: 'SHU' },
+                        { id: 'CVY_LIFT' as const, label: 'CVY / Lift (LAN ตรง)', guide: 'PLC_MAIN' },
+                      ].map((preset) => (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          onClick={() => {
+                            setAsrsFlowPreset(preset.id);
+                            if (guides.some((g) => g.id === preset.guide)) {
+                              setSelectedGuideId(preset.guide);
+                            }
+                          }}
+                          className={`px-2.5 py-1 rounded-lg border font-semibold cursor-pointer transition ${
+                            asrsFlowPreset === preset.id
+                              ? 'bg-orange-500 border-orange-500 text-white'
+                              : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:border-orange-400'
+                          }`}
+                        >
+                          {preset.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+                    {points.map((pt, ptIdx) => {
+                      const isPicked = selectedAsrsPoint === pt.id;
+                      const syncedIdx = diagramDirection === 'PING' ? ptIdx : points.length - 1 - ptIdx;
+                      return (
+                        <button
+                          key={pt.id}
+                          type="button"
+                          disabled={pt.skipped}
+                          onClick={() => {
+                            if (isPicked) {
+                              setSelectedAsrsPoint(null);
+                              setDiagramFailedIdx(null);
+                            } else {
+                              setSelectedAsrsPoint(pt.id);
+                              setDiagramFailedIdx(syncedIdx);
+                            }
+                          }}
+                          className={`relative text-left rounded-xl border p-2.5 transition ${
+                            pt.skipped
+                              ? 'opacity-40 border-dashed border-slate-300 dark:border-slate-700 bg-slate-100/60 dark:bg-slate-800/30 cursor-not-allowed'
+                              : isPicked
+                                ? 'border-orange-500 bg-white dark:bg-slate-900 ring-2 ring-orange-500/30 shadow-sm cursor-pointer'
+                                : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-orange-400 cursor-pointer'
+                          }`}
+                        >
+                          <div className="text-xs font-bold text-slate-800 dark:text-slate-100 leading-tight">
+                            {pt.title}
+                          </div>
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-snug">
+                            {pt.skipped ? pt.skipReason : pt.sub}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {activePoint && !activePoint.skipped && (
+                    <div className="rounded-xl border border-orange-300 dark:border-orange-800 bg-white dark:bg-slate-900 p-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+                      <div className="space-y-1 flex-1 min-w-[220px]">
+                        <div className="font-bold text-orange-600 dark:text-orange-400">
+                          {activePoint.title} — {activePoint.sub}
+                        </div>
+                        <div className="text-slate-700 dark:text-slate-200">
+                          <b>{isTh ? 'เช็กหน้างาน:' : 'Check:'}</b> {activePoint.checkTh}
+                        </div>
+                        <div className="text-slate-500 dark:text-slate-400">
+                          <b>{isTh ? 'ถ้ายังไม่หาย:' : 'Next:'}</b> {activePoint.escalateTh}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
           </div>
 
-          {/* Step 3: Per-Device Check Selector, Live Site IP Helper & Guide Card */}
           <div className="space-y-3 print:break-before-page">
-            <h2 className="text-sm font-bold flex items-center gap-2 print:break-after-avoid">
-              <Wrench className="h-4 w-4 text-blue-600" />
-              {t('runbook.step2Title')}
-            </h2>
-
-            {/* Plain-Language Quick Symptom Buttons */}
-            <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3 space-y-2 print:hidden">
-              <div className="text-[11px] font-bold text-slate-500">{t('runbook.symptomTitle')}</div>
-              <div className="flex flex-wrap gap-1.5 text-xs">
-                {[
-                  { targetId: 'SRM', text: isTh ? '🏗️ เครน SRM หยุด / Bridge หลุด' : '🏗️ Crane SRM Stopped' },
-                  { targetId: 'AMR', text: isTh ? '🤖 รถ AMR หยุดวิ่ง / สะดุด' : '🤖 AMR Stopped / Flapping' },
-                  { targetId: 'SHU', text: isTh ? '🚋 รถ Shuttle / บาร์โค้ดไม่ยิง' : '🚋 Shuttle / Barcode Issue' },
-                  { targetId: 'RGV', text: isTh ? '🚃 รถ RGV หยุด / Wi-Fi hAP ax2 / Phoenix / RUTX10 หลุด' : '🚃 RGV Stopped / Client Drop' },
-                  { targetId: 'PLC_MAIN', text: isTh ? '🏭 ตู้ PLC Main ไม่ตอบสนอง' : '🏭 PLC Main Unreachable' },
-                  { targetId: 'ACCESS_POINT', text: isTh ? '📶 ตัวปล่อย Wi-Fi / AP ดับ' : '📶 Access Point Down' },
-                  { targetId: 'AP_CLIENT', text: isTh ? '📡 AP Client / Bridge เชื่อมไม่ได้' : '📡 AP Client / Bridge Drop' },
-                ]
-                  .filter((btn) => guides.some((g) => g.id === btn.targetId))
-                  .map((btn) => (
-                    <button
-                      key={btn.targetId}
-                      type="button"
-                      onClick={() => setSelectedGuideId(btn.targetId)}
-                      className={`px-2.5 py-1 rounded-lg border text-xs font-medium cursor-pointer transition ${
-                        activeGuide?.id === btn.targetId
-                          ? 'bg-blue-50 border-blue-300 text-blue-700 dark:bg-blue-950/60 dark:border-blue-700 dark:text-blue-300 font-semibold'
-                          : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300'
-                      }`}
-                    >
-                      {btn.text}
-                    </button>
-                  ))}
-              </div>
-            </div>
-
             {/* Live Site Device IP & Copy Ping Helper */}
             <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3 space-y-2.5 print:hidden">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -781,18 +941,6 @@ export function TroubleshootingRunbook() {
                               </>
                             )}
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSelectedDeviceId(d.id);
-                              setCustomUnit(`${d.name} (${d.managementIp})`);
-                              if (activeGuide) setDeviceType(activeGuide.id);
-                              setViewMode('TICKET');
-                            }}
-                            className="px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 font-semibold text-[11px] hover:bg-emerald-100 cursor-pointer"
-                          >
-                            + Ticket
-                          </button>
                         </div>
                       </div>
                       );
@@ -804,10 +952,125 @@ export function TroubleshootingRunbook() {
                   )}
                 </div>
               )}
+
+              {siteId && (
+                <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                    <span className="font-bold text-slate-600 dark:text-slate-300 mr-1">
+                      {isTh ? 'ผังเครือข่าย (Diagrams):' : 'Site Diagrams:'}
+                    </span>
+                    {siteDiagrams.length === 0 ? (
+                      <span className="text-slate-400">
+                        {isTh ? 'ยังไม่มีผังเครือข่ายใน Site นี้' : 'No diagrams in this site'}
+                      </span>
+                    ) : (
+                      siteDiagrams.map((diag) => {
+                        const isOpen = previewDiagram?.id === diag.id;
+                        return (
+                          <button
+                            key={diag.id}
+                            type="button"
+                            onClick={() => setPreviewDiagram((cur) => (cur?.id === diag.id ? null : diag))}
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-medium cursor-pointer transition ${
+                              isOpen
+                                ? 'border-cyan-500 bg-cyan-500/20 text-cyan-700 dark:text-cyan-200 ring-1 ring-cyan-500/40'
+                                : 'border-violet-500/30 bg-violet-500/10 text-violet-600 dark:text-violet-300 hover:bg-violet-500/20'
+                            }`}
+                          >
+                            <span>{diag.title}</span>
+                            <span className="text-[10px] opacity-75 font-mono">
+                              ({diag.kind === 'EDITOR' ? 'Web Editor' : diag.fileFormat || diag.kind})
+                            </span>
+                            <ChevronDown className={`h-3 w-3 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+                  <a
+                    href={`/sites/${siteId}?tab=diagram`}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-600 dark:text-sky-400 hover:underline"
+                  >
+                    <ExternalLink className="h-3 w-3" />
+                    {isTh ? 'เปิดหน้าผังเครือข่ายเต็มรูปแบบ' : 'Open Full Diagrams Tab'}
+                  </a>
+                </div>
+              )}
+
+              {siteId && previewDiagram && (
+                <div className="mt-2 rounded-xl border border-cyan-500/30 bg-slate-950/90 overflow-hidden shadow-lg print:hidden">
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 border-b border-slate-800 bg-slate-900/95">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+                        {previewDiagram.kind === 'EDITOR' ? 'Web Editor' : previewDiagram.fileFormat || previewDiagram.kind}
+                      </span>
+                      <span className="text-xs font-bold text-slate-100 truncate">
+                        {previewDiagram.title}
+                      </span>
+                      <span className="text-[11px] text-slate-400">
+                        (v{previewDiagram.currentVersion ?? 1})
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <a
+                        href={`/sites/${previewDiagram.siteId}?tab=diagram`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-cyan-500/15 text-cyan-200 hover:bg-cyan-500/25 border border-cyan-500/30 transition"
+                      >
+                        <ExternalLink className="w-3 h-3" />
+                        {isTh ? 'เปิดเต็มจอ' : 'Open Full'}
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => setPreviewDiagram(null)}
+                        className="px-2 py-1 rounded-lg text-[11px] font-bold bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer"
+                      >
+                        {isTh ? 'ซ่อน ▲' : 'Hide ▲'}
+                      </button>
+                    </div>
+                  </div>
+                  {previewDiagram.kind === 'EDITOR' || previewDiagram.fileFormat === 'JSON' || previewDiagram.canvasData ? (
+                    <div className="p-2 bg-slate-950/60 overflow-hidden">
+                      <DiagramEditor
+                        diagram={previewDiagram}
+                        siteDevices={siteDevices}
+                        canEdit={false}
+                        onSaved={() => {}}
+                        onClose={() => setPreviewDiagram(null)}
+                      />
+                    </div>
+                  ) : (
+                    <div className="p-3 overflow-auto flex items-center justify-center bg-slate-950/60">
+                      {previewDiagram.fileFormat === 'PDF' ? (
+                        <iframe
+                          src={`/api/diagrams/${previewDiagram.id}/file?v=${previewDiagram.currentVersion ?? 1}`}
+                          title={previewDiagram.title}
+                          className="w-full h-[65vh] rounded-lg border border-slate-700/60 bg-white"
+                        />
+                      ) : previewDiagram.fileFormat === 'VSDX' || previewDiagram.fileFormat === 'DRAWIO' ? (
+                        <img
+                          src={`/api/diagrams/${previewDiagram.id}/preview-svg?v=${previewDiagram.currentVersion ?? 1}`}
+                          alt={previewDiagram.title}
+                          className="max-w-full max-h-[65vh] rounded-lg object-contain bg-white p-2"
+                        />
+                      ) : (
+                        <img
+                          src={`/api/diagrams/${previewDiagram.id}/file?v=${previewDiagram.currentVersion ?? 1}`}
+                          alt={previewDiagram.title}
+                          className="max-w-full max-h-[65vh] rounded-lg object-contain bg-white"
+                        />
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             <div className="flex flex-wrap gap-2 print:hidden">
-              {guides.map((item) => {
+              {guides
+                .filter((item) => item.id !== 'ACCESS_POINT' && item.id !== 'AP_CLIENT')
+                .map((item) => {
                 const active = activeGuide?.id === item.id;
                 return (
                   <button
@@ -890,25 +1153,13 @@ export function TroubleshootingRunbook() {
                         )}
                       </>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setDeviceType(activeGuide.id);
-                        setViewMode('TICKET');
-                      }}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
-                    >
-                      <Network className="h-3.5 w-3.5" />
-                      {t('runbook.tabTicket')}
-                    </button>
                   </div>
                 </div>
 
                 {/* Visual Interactive Flow Diagram + LED Guide */}
                 {(() => {
-                  const rawDiagramNodes = parsePathToNodes(
-                    isTh ? activeGuide.thPath : activeGuide.enPath,
-                  );
+                  const effectivePath = getSixPointGuidePath(activeGuide, isTh);
+                  const rawDiagramNodes = parsePathToNodes(effectivePath);
                   const activeDiagramNodes =
                     diagramDirection === 'PING' || rawDiagramNodes.length <= 1
                       ? rawDiagramNodes
@@ -922,15 +1173,16 @@ export function TroubleshootingRunbook() {
                     <>
                       <RunbookVisualDiagram
                         guideId={activeGuide.id}
-                        pathText={isTh ? activeGuide.thPath : activeGuide.enPath}
+                        pathText={effectivePath}
                         isTh={isTh}
                         direction={diagramDirection}
                         onDirectionChange={(dir) => {
                           setDiagramDirection(dir);
                           setDiagramFailedIdx(null);
+                          setSelectedAsrsPoint(null);
                         }}
                         failedIdx={diagramFailedIdx}
-                        onFailedIdxChange={(idx) => setDiagramFailedIdx(idx)}
+                        onFailedIdxChange={syncStageSelection}
                       />
 
                       {/* Animated Case Troubleshooting Illustration synced 1-to-1 with Check-Flow Diagram */}
@@ -941,7 +1193,7 @@ export function TroubleshootingRunbook() {
                         diagramNodes={activeDiagramNodes}
                         failedIdx={diagramFailedIdx}
                         failedNode={failedNodeObj}
-                        onSyncFailedIdx={(idx) => setDiagramFailedIdx(idx)}
+                        onSyncFailedIdx={syncStageSelection}
                       />
                     </>
                   );
@@ -980,72 +1232,6 @@ export function TroubleshootingRunbook() {
                     />
                   </div>
                 )}
-
-                <div className="grid grid-cols-1 lg:grid-cols-2 print:grid-cols-2 gap-5 print:gap-3 break-inside-avoid">
-                  <div className="space-y-2">
-                    <h4 className="text-xs font-bold uppercase tracking-wide text-slate-500">
-                      {t('runbook.physicalLabel')}
-                    </h4>
-                    <ul className="space-y-2 text-xs">
-                      {(isTh ? activeGuide.thPhysical : activeGuide.enPhysical).map((line, i) => (
-                        <li
-                          key={i}
-                          className="flex items-start gap-2 p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800"
-                        >
-                          <CheckCircle2 className="h-4 w-4 text-blue-600 shrink-0 mt-0.5" />
-                          <span className="leading-relaxed">{line}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-
-                  <div className="space-y-2">
-                    <h4 className="text-xs font-bold uppercase tracking-wide text-slate-500">
-                      {t('runbook.networkLabel')}
-                    </h4>
-                    <div className="space-y-2 text-xs">
-                      {(isTh ? activeGuide.thNetworkMatrix : activeGuide.enNetworkMatrix).map(
-                        (row, i) => (
-                          <div
-                            key={i}
-                            className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/40 dark:bg-slate-800/30"
-                          >
-                            <div className="font-bold text-slate-800 dark:text-slate-100">
-                              {row.condition}
-                            </div>
-                            <div className="text-slate-600 dark:text-slate-300 mt-0.5 leading-relaxed">
-                              → {row.meaning}
-                            </div>
-                          </div>
-                        ),
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-2">
-                  <div className="rounded-lg p-3.5 bg-emerald-50/60 dark:bg-emerald-950/25 border border-emerald-200 dark:border-emerald-900/60 text-xs space-y-1.5">
-                    <div className="font-bold text-emerald-700 dark:text-emerald-300">
-                      🛠️ {t('runbook.actionSelf')}
-                    </div>
-                    {(isTh ? activeGuide.thSelfFix : activeGuide.enSelfFix).map((item, idx) => (
-                      <div key={idx} className="text-slate-700 dark:text-slate-200">
-                        • {item}
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="rounded-lg p-3.5 bg-amber-50/60 dark:bg-amber-950/25 border border-amber-200 dark:border-amber-900/60 text-xs space-y-1.5">
-                    <div className="font-bold text-amber-700 dark:text-amber-300">
-                      📩 {t('runbook.actionEscalate')}
-                    </div>
-                    {(isTh ? activeGuide.thEscalate : activeGuide.enEscalate).map((item, idx) => (
-                      <div key={idx} className="text-slate-700 dark:text-slate-200">
-                        • {item}
-                      </div>
-                    ))}
-                  </div>
-                </div>
               </div>
             ) : null}
           </div>

@@ -45,7 +45,7 @@ function classifyNode(rawLabel: string): Omit<FlowNode, 'label' | 'linkTypeBefor
       hintEn: 'Check Zone Rack UPS/power and Switch uplink/PoE status LEDs.',
     };
   }
-  if (/bridge\s*ap|access\s*point|sundray|\bap\b/.test(lower) && !/client/.test(lower)) {
+  if (/bridge\s*ap|access\s*point|sundray|\bap\b/.test(lower) && !/client|edge\s*ap/.test(lower)) {
     return {
       roleKind: 'AP',
       hintTh:
@@ -54,7 +54,7 @@ function classifyNode(rawLabel: string): Omit<FlowNode, 'label' | 'linkTypeBefor
         'If AP/Bridge AP fails: check AP LED (dark = no PoE from Switch / loose UTP) and escalate PoE port check.',
     };
   }
-  if (/client|bridge\s*cl|rutx10|teltonika|mikrotik|hap\s*ax2|phoenix|wlan/.test(lower)) {
+  if (/edge\s*ap|client|bridge\s*cl|rutx10|teltonika|mikrotik|hap\s*ax2|phoenix|wlan/.test(lower)) {
     return {
       roleKind: 'CLIENT',
       hintTh:
@@ -121,9 +121,9 @@ export function parsePathToNodes(pathText: string): FlowNode[] {
       const prevLower = nodes[nodes.length - 1].label.toLowerCase();
       const curLower = cleanLabel.toLowerCase();
       const prevIsFixedAp =
-        /access\s*point|bridge\s*ap|\bap\b/.test(prevLower) && !/client/.test(prevLower);
+        /access\s*point|bridge\s*ap|\bap\b/.test(prevLower) && !/client|edge\s*ap/.test(prevLower);
       const curIsWirelessPeer =
-        /bridge\s*cl|ap\s*client|client|rutx10|mikrotik|hap\s*ax2|phoenix|wlan|amr|rgv|wifi|ไร้สาย/.test(
+        /edge\s*ap|bridge\s*cl|ap\s*client|client|rutx10|mikrotik|hap\s*ax2|phoenix|wlan|amr|rgv|wifi|ไร้สาย/.test(
           curLower,
         );
       if (prevIsFixedAp && curIsWirelessPeer) {

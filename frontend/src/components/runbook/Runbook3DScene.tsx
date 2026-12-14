@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Box, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
 
-export type FaultStage3D = 'NONE' | 'UPSTREAM' | 'AP' | 'CLIENT' | 'ENDPOINT';
+export type FaultStage3D = 'NONE' | 'WMS' | 'WCS' | 'UPSTREAM' | 'AP' | 'CLIENT' | 'ENDPOINT';
 
 interface Vec3 {
   x: number;
@@ -33,9 +33,9 @@ interface FloatingTag {
   border?: string;
 }
 
-const DEFAULT_YAW = 0.24;
-const DEFAULT_PITCH = -0.32;
-const DEFAULT_ZOOM = 1.06;
+const DEFAULT_YAW = 0.16;
+const DEFAULT_PITCH = -0.34;
+const DEFAULT_ZOOM = 1.12;
 
 function shadeHex(hex: string, factor: number): string {
   const clean = hex.replace('#', '');
@@ -511,7 +511,7 @@ export function Runbook3DScene({
       ctx.save();
       ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
       ctx.lineWidth = 1;
-      for (let g = -220; g <= 220; g += 44) {
+      for (let g = -270; g <= 270; g += 45) {
         const a = project({ x: g, y: -40, z: -120 }, width, height);
         const b = project({ x: g, y: -40, z: 120 }, width, height);
         ctx.beginPath();
@@ -520,8 +520,8 @@ export function Runbook3DScene({
         ctx.stroke();
       }
       for (let gz = -120; gz <= 120; gz += 40) {
-        const a = project({ x: -220, y: -40, z: gz }, width, height);
-        const b = project({ x: 220, y: -40, z: gz }, width, height);
+        const a = project({ x: -270, y: -40, z: gz }, width, height);
+        const b = project({ x: 270, y: -40, z: gz }, width, height);
         ctx.beginPath();
         ctx.moveTo(a.x, a.y);
         ctx.lineTo(b.x, b.y);
@@ -536,138 +536,154 @@ export function Runbook3DScene({
 
       const wave = 0.5 + 0.5 * Math.sin(simTime * 1.1);
       const isOk = curFault === 'NONE';
+      const wmsFail = curFault === 'WMS';
+      const wcsFail = curFault === 'WCS';
       const upstreamFail = curFault === 'UPSTREAM';
       const apFail = curFault === 'AP';
       const clientFail = curFault === 'CLIENT';
       const endpointFail = curFault === 'ENDPOINT';
 
+      const addWmsWcsUpstream = (switchTarget: Vec3) => {
+        const wmsPos: Vec3 = { x: -248, y: -12, z: -32 };
+        const wcsPos: Vec3 = { x: -196, y: -12, z: -32 };
+        // 1. WMS Server Tower
+        addShadow(faces, wmsPos.x, wmsPos.z, 36, 32, width, height);
+        addBox(faces, wmsPos, { x: 28, y: 56, z: 26 }, wmsFail ? '#7f1d1d' : '#1e293b', width, height);
+        addBox(faces, { x: wmsPos.x, y: wmsPos.y + 12, z: wmsPos.z + 14 }, { x: 20, y: 6, z: 2 }, wmsFail ? '#ef4444' : '#38bdf8', width, height);
+        addBox(faces, { x: wmsPos.x, y: wmsPos.y, z: wmsPos.z + 14 }, { x: 20, y: 6, z: 2 }, '#334155', width, height);
+        beacons.push({ pos: { x: wmsPos.x, y: wmsPos.y + 34, z: wmsPos.z }, fail: wmsFail });
+        tags.push({ pos: { x: wmsPos.x, y: wmsPos.y + 52, z: wmsPos.z }, text: '1. WMS', bg: '#0f172a', fg: '#38bdf8' });
+
+        // 2. WCS Server Tower
+        addShadow(faces, wcsPos.x, wcsPos.z, 36, 32, width, height);
+        addBox(faces, wcsPos, { x: 28, y: 56, z: 26 }, wcsFail ? '#7f1d1d' : '#1e293b', width, height);
+        addBox(faces, { x: wcsPos.x, y: wcsPos.y + 12, z: wcsPos.z + 14 }, { x: 20, y: 6, z: 2 }, wcsFail ? '#ef4444' : '#f59e0b', width, height);
+        addBox(faces, { x: wcsPos.x, y: wcsPos.y, z: wcsPos.z + 14 }, { x: 20, y: 6, z: 2 }, '#334155', width, height);
+        beacons.push({ pos: { x: wcsPos.x, y: wcsPos.y + 34, z: wcsPos.z }, fail: wcsFail });
+        tags.push({ pos: { x: wcsPos.x, y: wcsPos.y + 52, z: wcsPos.z }, text: '2. WCS', bg: '#0f172a', fg: '#fbbf24' });
+
+        links.push({ from: { x: wmsPos.x + 14, y: wmsPos.y + 6, z: wmsPos.z }, to: { x: wcsPos.x - 14, y: wcsPos.y + 6, z: wcsPos.z }, ok: !wmsFail && !wcsFail, wireless: false });
+        links.push({ from: { x: wcsPos.x + 14, y: wcsPos.y + 6, z: wcsPos.z }, to: switchTarget, ok: !wmsFail && !wcsFail && !upstreamFail, wireless: false });
+      };
+
+      const anyUpstreamFail = wmsFail || wcsFail || upstreamFail;
+
       if (curEq === 'SRM') {
+        addWmsWcsUpstream({ x: -158, y: 20, z: 32 });
         // PLC Main Cabinet
-        addIndustrialCabinet(faces, -178, 5, 22, 46, 88, 40, upstreamFail, false, width, height);
+        addIndustrialCabinet(faces, -138, 5, 32, 44, 84, 38, upstreamFail, false, width, height);
         // Wall Pole + Bridge AP
-        addBox(faces, { x: -102, y: 18, z: -22 }, { x: 7, y: 116, z: 7 }, '#64748b', width, height);
-        addWirelessUnit(faces, -102, 74, -14, apFail, true, width, height);
+        addBox(faces, { x: -65, y: 18, z: -26 }, { x: 7, y: 116, z: 7 }, '#64748b', width, height);
+        addWirelessUnit(faces, -65, 74, -18, apFail, true, width, height);
 
         // High-Bay Rack (Back)
-        addShadow(faces, 48, -46, 200, 44, width, height);
-        addBox(faces, { x: 48, y: 28, z: -46 }, { x: 196, y: 6, z: 36 }, '#334155', width, height);
-        addBox(faces, { x: 48, y: -8, z: -46 }, { x: 196, y: 6, z: 36 }, '#334155', width, height);
-        for (const px of [-26, 22, 72, 120]) {
+        addShadow(faces, 78, -46, 200, 44, width, height);
+        addBox(faces, { x: 78, y: 28, z: -46 }, { x: 196, y: 6, z: 36 }, '#334155', width, height);
+        addBox(faces, { x: 78, y: -8, z: -46 }, { x: 196, y: 6, z: 36 }, '#334155', width, height);
+        for (const px of [4, 52, 102, 150]) {
           addPalletCargo(faces, px, 43, -46, 30, 22, 26, width, height);
           addPalletCargo(faces, px, 7, -46, 30, 22, 26, width, height);
         }
-        for (const rx of [-48, 48, 144]) {
+        for (const rx of [-18, 78, 174]) {
           addBox(faces, { x: rx, y: 24, z: -62 }, { x: 6, y: 128, z: 6 }, '#2563eb', width, height);
           addBox(faces, { x: rx, y: 24, z: -30 }, { x: 6, y: 128, z: 6 }, '#2563eb', width, height);
         }
 
         // Steel Crane Rail
-        addBox(faces, { x: 48, y: -37, z: 30 }, { x: 220, y: 5, z: 14 }, '#94a3b8', width, height);
+        addBox(faces, { x: 78, y: -37, z: 30 }, { x: 220, y: 5, z: 14 }, '#94a3b8', width, height);
 
         // SRM Stacker Crane
-        const craneX = isOk ? -20 + wave * 135 : 48;
+        const craneX = isOk ? 10 + wave * 135 : 78;
         addShadow(faces, craneX, 30, 64, 38, width, height);
         addBox(faces, { x: craneX, y: -27, z: 30 }, { x: 58, y: 14, z: 28 }, '#0f172a', width, height);
-        // Crane wheels on rail
         addBox(faces, { x: craneX - 20, y: -34, z: 30 }, { x: 10, y: 7, z: 32 }, '#475569', width, height);
         addBox(faces, { x: craneX + 20, y: -34, z: 30 }, { x: 10, y: 7, z: 32 }, '#475569', width, height);
-        // Yellow Twin Mast
         addBox(faces, { x: craneX - 6, y: 26, z: 30 }, { x: 7, y: 106, z: 10 }, '#eab308', width, height);
         addBox(faces, { x: craneX + 6, y: 26, z: 30 }, { x: 7, y: 106, z: 10 }, '#eab308', width, height);
         addBox(faces, { x: craneX, y: 79, z: 30 }, { x: 26, y: 6, z: 14 }, '#334155', width, height);
-        // Lifting Carriage + Pallet
         const liftY = 12 + Math.sin(simTime * 1.4) * 14;
         addBox(faces, { x: craneX + 16, y: liftY, z: 22 }, { x: 28, y: 6, z: 24 }, '#38bdf8', width, height);
         addPalletCargo(faces, craneX + 16, liftY + 12, 22, 22, 16, 20, width, height);
-        // Bridge CL on Top
         addWirelessUnit(faces, craneX, 92, 30, clientFail, true, width, height);
-        // Onboard SRM PLC Box
         addIndustrialCabinet(faces, craneX - 22, -4, 42, 26, 30, 16, endpointFail, false, width, height);
 
-        links.push({ from: { x: -155, y: 20, z: 22 }, to: { x: -102, y: 74, z: -14 }, ok: !upstreamFail && !apFail, wireless: false });
-        links.push({ from: { x: -88, y: 74, z: -14 }, to: { x: craneX - 14, y: 92, z: 30 }, ok: !upstreamFail && !apFail && !clientFail, wireless: true });
+        links.push({ from: { x: -116, y: 20, z: 32 }, to: { x: -65, y: 74, z: -18 }, ok: !anyUpstreamFail && !apFail, wireless: false });
+        links.push({ from: { x: -51, y: 74, z: -18 }, to: { x: craneX - 14, y: 92, z: 30 }, ok: !anyUpstreamFail && !apFail && !clientFail, wireless: true });
         links.push({ from: { x: craneX, y: 82, z: 30 }, to: { x: craneX - 22, y: 11, z: 42 }, ok: isOk, wireless: false });
 
-        beacons.push({ pos: { x: -178, y: 58, z: 22 }, fail: upstreamFail });
-        beacons.push({ pos: { x: -102, y: 104, z: -14 }, fail: apFail });
+        beacons.push({ pos: { x: -138, y: 58, z: 32 }, fail: upstreamFail });
+        beacons.push({ pos: { x: -65, y: 104, z: -18 }, fail: apFail });
         beacons.push({ pos: { x: craneX, y: 120, z: 30 }, fail: clientFail });
         beacons.push({ pos: { x: craneX - 22, y: 18, z: 42 }, fail: endpointFail });
 
-        tags.push({ pos: { x: -178, y: 74, z: 22 }, text: 'PLC Main', bg: '#0f172a', fg: '#e2e8f0' });
-        tags.push({ pos: { x: -102, y: 120, z: -14 }, text: 'Bridge AP', bg: '#0369a1', fg: '#ffffff' });
-        tags.push({ pos: { x: craneX, y: 136, z: 30 }, text: 'Bridge CL', bg: '#0284c7', fg: '#ffffff' });
-        tags.push({ pos: { x: craneX - 22, y: -30, z: 58 }, text: 'SRM PLC', bg: '#0f172a', fg: '#fde047' });
+        tags.push({ pos: { x: -138, y: 74, z: 32 }, text: '3. Switch / Main PLC', bg: '#0f172a', fg: '#e2e8f0' });
+        tags.push({ pos: { x: -65, y: 120, z: -18 }, text: '4. AP', bg: '#0369a1', fg: '#ffffff' });
+        tags.push({ pos: { x: craneX, y: 136, z: 30 }, text: '5. Edge AP', bg: '#0284c7', fg: '#ffffff' });
+        tags.push({ pos: { x: craneX - 22, y: -30, z: 58 }, text: '6. Edge PLC', bg: '#0f172a', fg: '#fde047' });
       } else if (curEq === 'AMR') {
+        addWmsWcsUpstream({ x: -136, y: 8, z: 26 });
         // Core Switch Cabinet
-        addIndustrialCabinet(faces, -182, -8, -28, 44, 64, 38, upstreamFail, true, width, height);
+        addIndustrialCabinet(faces, -136, -8, 26, 42, 64, 36, upstreamFail, true, width, height);
         // Three Overhead Wi-Fi Access Points (AP-1, AP-2, AP-3)
-        const amrApXs = [-95, 10, 115];
+        const amrApXs = [-55, 65, 185];
         for (let idx = 0; idx < amrApXs.length; idx++) {
           const ax = amrApXs[idx];
           addBox(faces, { x: ax, y: 24, z: -56 }, { x: 7, y: 126, z: 7 }, '#64748b', width, height);
           addWirelessUnit(faces, ax, 84, -46, apFail, false, width, height);
           beacons.push({ pos: { x: ax, y: 110, z: -46 }, fail: apFail });
-          tags.push({ pos: { x: ax, y: 126, z: -46 }, text: `AP-${idx + 1}`, bg: '#0369a1', fg: '#ffffff' });
+          tags.push({ pos: { x: ax, y: 126, z: -46 }, text: `4. AP-${idx + 1}`, bg: '#0369a1', fg: '#ffffff' });
         }
 
         // Detailed AMR / AGV Robot
-        const amrX = isOk ? -105 + wave * 230 : 10;
+        const amrX = isOk ? -65 + wave * 235 : 65;
         const amrZ = 28;
         addShadow(faces, amrX, amrZ, 76, 56, width, height);
-        // 4 Black Wheels
         for (const [wx, wz] of [[-22, -22], [22, -22], [-22, 22], [22, 22]]) {
           addBox(faces, { x: amrX + wx, y: -33, z: amrZ + wz }, { x: 14, y: 12, z: 8 }, '#090d16', width, height);
         }
-        // Main Blue Industrial Body
         addBox(faces, { x: amrX, y: -23, z: amrZ }, { x: 68, y: 18, z: 46 }, clientFail || endpointFail ? '#991b1b' : '#2563eb', width, height);
-        // Safety Bumper Light Strip (Amber / Red)
         addBox(faces, { x: amrX, y: -29, z: amrZ }, { x: 71, y: 3, z: 49 }, clientFail || endpointFail ? '#ef4444' : '#f59e0b', width, height);
-        // Lifting Deck + Cargo Box
         addBox(faces, { x: amrX, y: -12, z: amrZ }, { x: 46, y: 4, z: 34 }, '#1e293b', width, height);
         addPalletCargo(faces, amrX - 4, -1, amrZ, 34, 18, 28, width, height);
-        // Yellow 360 LiDAR Dome on Front
         addBox(faces, { x: amrX + 27, y: -10, z: amrZ }, { x: 12, y: 10, z: 12 }, '#facc15', width, height);
         addBox(faces, { x: amrX + 27, y: -10, z: amrZ }, { x: 13, y: 4, z: 13 }, '#0f172a', width, height);
-        // Wi-Fi Antenna Mast
         addBox(faces, { x: amrX - 24, y: -4, z: amrZ + 18 }, { x: 4, y: 22, z: 4 }, clientFail ? '#ef4444' : '#38bdf8', width, height);
 
         const nearestApX = amrApXs.reduce((best, cand) =>
           Math.abs(cand - amrX) < Math.abs(best - amrX) ? cand : best,
         );
-        links.push({ from: { x: -160, y: 10, z: -28 }, to: { x: -95, y: 84, z: -46 }, ok: !upstreamFail && !apFail, wireless: false });
-        links.push({ from: { x: -95, y: 84, z: -46 }, to: { x: 10, y: 84, z: -46 }, ok: !upstreamFail && !apFail, wireless: false });
-        links.push({ from: { x: 10, y: 84, z: -46 }, to: { x: 115, y: 84, z: -46 }, ok: !upstreamFail && !apFail, wireless: false });
+        links.push({ from: { x: -115, y: 10, z: 26 }, to: { x: -55, y: 84, z: -46 }, ok: !anyUpstreamFail && !apFail, wireless: false });
+        links.push({ from: { x: -55, y: 84, z: -46 }, to: { x: 65, y: 84, z: -46 }, ok: !anyUpstreamFail && !apFail, wireless: false });
+        links.push({ from: { x: 65, y: 84, z: -46 }, to: { x: 185, y: 84, z: -46 }, ok: !anyUpstreamFail && !apFail, wireless: false });
         links.push({ from: { x: nearestApX, y: 84, z: -46 }, to: { x: amrX - 24, y: 8, z: amrZ + 18 }, ok: isOk, wireless: true });
 
-        beacons.push({ pos: { x: -182, y: 32, z: -28 }, fail: upstreamFail });
+        beacons.push({ pos: { x: -136, y: 32, z: 26 }, fail: upstreamFail });
         beacons.push({ pos: { x: amrX, y: 16, z: amrZ }, fail: clientFail || endpointFail });
 
-        tags.push({ pos: { x: -182, y: 50, z: -28 }, text: 'Core Switch', bg: '#0f172a', fg: '#e2e8f0' });
-        tags.push({ pos: { x: amrX, y: 34, z: amrZ }, text: 'AMR / AGV', bg: '#1d4ed8', fg: '#ffffff' });
+        tags.push({ pos: { x: -136, y: 50, z: 26 }, text: '3. Switch / Main PLC', bg: '#0f172a', fg: '#e2e8f0' });
+        tags.push({ pos: { x: amrX, y: 36, z: amrZ }, text: '5-6. AMR (Edge AP/PLC)', bg: '#1d4ed8', fg: '#ffffff' });
       } else if (curEq === 'SHU') {
-        addIndustrialCabinet(faces, -182, -5, 22, 44, 72, 38, upstreamFail, true, width, height);
-        // Three Zone APs along the Deep-Lane Rack (AP-1, AP-2, AP-3)
-        const shuApXs = [-102, 20, 142];
+        addWmsWcsUpstream({ x: -136, y: 12, z: 30 });
+        addIndustrialCabinet(faces, -136, -5, 30, 42, 70, 36, upstreamFail, true, width, height);
+        const shuApXs = [-55, 65, 185];
         for (let idx = 0; idx < shuApXs.length; idx++) {
           const ax = shuApXs[idx];
-          addBox(faces, { x: ax, y: 20, z: -42 }, { x: 7, y: 118, z: 7 }, '#64748b', width, height);
-          addWirelessUnit(faces, ax, 78, -34, apFail, false, width, height);
-          beacons.push({ pos: { x: ax, y: 106, z: -34 }, fail: apFail });
-          tags.push({ pos: { x: ax, y: 122, z: -34 }, text: `Zone AP-${idx + 1}`, bg: '#0369a1', fg: '#ffffff' });
+          addBox(faces, { x: ax, y: 20, z: -46 }, { x: 7, y: 118, z: 7 }, '#64748b', width, height);
+          addWirelessUnit(faces, ax, 78, -38, apFail, false, width, height);
+          beacons.push({ pos: { x: ax, y: 106, z: -38 }, fail: apFail });
+          tags.push({ pos: { x: ax, y: 122, z: -38 }, text: `4. AP-${idx + 1}`, bg: '#0369a1', fg: '#ffffff' });
         }
 
-        // Deep-Lane Steel Rack Channels
-        addShadow(faces, 55, 0, 224, 74, width, height);
-        addBox(faces, { x: 55, y: -22, z: -26 }, { x: 220, y: 7, z: 12 }, '#475569', width, height);
-        addBox(faces, { x: 55, y: -22, z: 26 }, { x: 220, y: 7, z: 12 }, '#475569', width, height);
-        addBox(faces, { x: 55, y: 38, z: 0 }, { x: 220, y: 6, z: 66 }, '#334155', width, height);
-        for (const rx of [-45, 55, 155]) {
+        addShadow(faces, 75, 0, 224, 74, width, height);
+        addBox(faces, { x: 75, y: -22, z: -26 }, { x: 220, y: 7, z: 12 }, '#475569', width, height);
+        addBox(faces, { x: 75, y: -22, z: 26 }, { x: 220, y: 7, z: 12 }, '#475569', width, height);
+        addBox(faces, { x: 75, y: 38, z: 0 }, { x: 220, y: 6, z: 66 }, '#334155', width, height);
+        for (const rx of [-25, 75, 175]) {
           addBox(faces, { x: rx, y: 10, z: -32 }, { x: 6, y: 102, z: 6 }, '#2563eb', width, height);
           addBox(faces, { x: rx, y: 10, z: 32 }, { x: 6, y: 102, z: 6 }, '#2563eb', width, height);
         }
 
-        // Radio Pallet Shuttle (SHU) + Pallet
-        const shuX = isOk ? -15 + wave * 140 : 55;
+        const shuX = isOk ? 5 + wave * 140 : 75;
         addBox(faces, { x: shuX, y: -14, z: 0 }, { x: 58, y: 12, z: 44 }, clientFail || endpointFail ? '#dc2626' : '#f59e0b', width, height);
         addBox(faces, { x: shuX - 24, y: -14, z: 0 }, { x: 10, y: 14, z: 46 }, '#0f172a', width, height);
         addPalletCargo(faces, shuX + 2, 4, 0, 42, 22, 34, width, height);
@@ -675,77 +691,84 @@ export function Runbook3DScene({
         const nearestShuAp = shuApXs.reduce((best, cand) =>
           Math.abs(cand - shuX) < Math.abs(best - shuX) ? cand : best,
         );
-        links.push({ from: { x: -160, y: 15, z: 22 }, to: { x: -102, y: 78, z: -34 }, ok: !upstreamFail && !apFail, wireless: false });
-        links.push({ from: { x: -102, y: 78, z: -34 }, to: { x: 20, y: 78, z: -34 }, ok: !upstreamFail && !apFail, wireless: false });
-        links.push({ from: { x: 20, y: 78, z: -34 }, to: { x: 142, y: 78, z: -34 }, ok: !upstreamFail && !apFail, wireless: false });
-        links.push({ from: { x: nearestShuAp, y: 78, z: -34 }, to: { x: shuX - 18, y: -2, z: 0 }, ok: isOk, wireless: true });
+        links.push({ from: { x: -115, y: 15, z: 30 }, to: { x: -55, y: 78, z: -38 }, ok: !anyUpstreamFail && !apFail, wireless: false });
+        links.push({ from: { x: -55, y: 78, z: -38 }, to: { x: 65, y: 78, z: -38 }, ok: !anyUpstreamFail && !apFail, wireless: false });
+        links.push({ from: { x: 65, y: 78, z: -38 }, to: { x: 185, y: 78, z: -38 }, ok: !anyUpstreamFail && !apFail, wireless: false });
+        links.push({ from: { x: nearestShuAp, y: 78, z: -38 }, to: { x: shuX - 18, y: -2, z: 0 }, ok: isOk, wireless: true });
 
-        beacons.push({ pos: { x: -182, y: 38, z: 22 }, fail: upstreamFail });
+        beacons.push({ pos: { x: -136, y: 38, z: 30 }, fail: upstreamFail });
         beacons.push({ pos: { x: shuX, y: 24, z: 0 }, fail: clientFail || endpointFail });
 
-        tags.push({ pos: { x: -182, y: 56, z: 22 }, text: 'Switch / PLC', bg: '#0f172a', fg: '#e2e8f0' });
-        tags.push({ pos: { x: shuX, y: 40, z: 0 }, text: 'Shuttle (SHU)', bg: '#b45309', fg: '#ffffff' });
+        tags.push({ pos: { x: -136, y: 56, z: 30 }, text: '3. Switch (No Main PLC)', bg: '#0f172a', fg: '#e2e8f0' });
+        tags.push({ pos: { x: shuX, y: 40, z: 0 }, text: '5-6. SHU (Edge AP/PLC)', bg: '#b45309', fg: '#ffffff' });
       } else if (curEq === 'RGV') {
-        // Twin Steel Rails + Cross Sleepers
-        for (let sx = -110; sx <= 160; sx += 30) {
+        addWmsWcsUpstream({ x: -136, y: 8, z: 26 });
+        for (let sx = -75; sx <= 195; sx += 30) {
           addBox(faces, { x: sx, y: -38.5, z: 5 }, { x: 6, y: 3, z: 58 }, '#475569', width, height);
         }
-        addBox(faces, { x: 25, y: -35, z: -16 }, { x: 300, y: 5, z: 7 }, '#94a3b8', width, height);
-        addBox(faces, { x: 25, y: -35, z: 26 }, { x: 300, y: 5, z: 7 }, '#94a3b8', width, height);
+        addBox(faces, { x: 60, y: -35, z: -16 }, { x: 290, y: 5, z: 7 }, '#94a3b8', width, height);
+        addBox(faces, { x: 60, y: -35, z: 26 }, { x: 290, y: 5, z: 7 }, '#94a3b8', width, height);
 
-        addIndustrialCabinet(faces, -172, -8, -56, 42, 64, 34, upstreamFail, true, width, height);
-        // Three Trackside APs (AP-1, AP-2, AP-3)
-        const rgvApXs = [-85, 25, 135];
+        addIndustrialCabinet(faces, -136, -8, 26, 42, 64, 34, upstreamFail, true, width, height);
+        const rgvApXs = [-55, 65, 185];
         for (let idx = 0; idx < rgvApXs.length; idx++) {
           const ax = rgvApXs[idx];
           addBox(faces, { x: ax, y: 16, z: -65 }, { x: 7, y: 110, z: 7 }, '#64748b', width, height);
           addWirelessUnit(faces, ax, 70, -56, apFail, false, width, height);
           beacons.push({ pos: { x: ax, y: 98, z: -56 }, fail: apFail });
-          tags.push({ pos: { x: ax, y: 114, z: -56 }, text: `AP-${idx + 1}`, bg: '#0369a1', fg: '#ffffff' });
+          tags.push({ pos: { x: ax, y: 114, z: -56 }, text: `4. AP-${idx + 1}`, bg: '#0369a1', fg: '#ffffff' });
         }
 
-        // Moving RGV Transfer Car with Roller Conveyor
-        const rgvX = isOk ? -80 + wave * 200 : 25;
+        const rgvX = isOk ? -40 + wave * 200 : 65;
         addShadow(faces, rgvX, 5, 92, 62, width, height);
         for (const [wx, wz] of [[-28, -16], [28, -16], [-28, 26], [28, 26]]) {
           addBox(faces, { x: rgvX + wx, y: -29, z: wz }, { x: 12, y: 10, z: 8 }, '#334155', width, height);
         }
         addBox(faces, { x: rgvX, y: -20, z: 5 }, { x: 86, y: 14, z: 54 }, '#0f172a', width, height);
-        // 5 Motorized Silver Conveyor Rollers
         for (let rx = -30; rx <= 30; rx += 15) {
           addBox(faces, { x: rgvX + rx, y: -10, z: 5 }, { x: 8, y: 6, z: 46 }, '#cbd5e1', width, height);
         }
         addPalletCargo(faces, rgvX, 4, 2, 34, 18, 28, width, height);
-        // Onboard AP Client + PLC
         addWirelessUnit(faces, rgvX - 28, 2, 24, clientFail, true, width, height);
         addIndustrialCabinet(faces, rgvX + 24, 2, 24, 24, 28, 16, endpointFail, false, width, height);
 
         const nearestRgvAp = rgvApXs.reduce((best, cand) =>
           Math.abs(cand - rgvX) < Math.abs(best - rgvX) ? cand : best,
         );
-        links.push({ from: { x: -151, y: 10, z: -56 }, to: { x: -85, y: 70, z: -56 }, ok: !upstreamFail && !apFail, wireless: false });
-        links.push({ from: { x: -85, y: 70, z: -56 }, to: { x: 25, y: 70, z: -56 }, ok: !upstreamFail && !apFail, wireless: false });
-        links.push({ from: { x: 25, y: 70, z: -56 }, to: { x: 135, y: 70, z: -56 }, ok: !upstreamFail && !apFail, wireless: false });
-        links.push({ from: { x: nearestRgvAp, y: 70, z: -56 }, to: { x: rgvX - 28, y: 16, z: 24 }, ok: !upstreamFail && !apFail && !clientFail, wireless: true });
+        links.push({ from: { x: -115, y: 10, z: 26 }, to: { x: -55, y: 70, z: -56 }, ok: !anyUpstreamFail && !apFail, wireless: false });
+        links.push({ from: { x: -55, y: 70, z: -56 }, to: { x: 65, y: 70, z: -56 }, ok: !anyUpstreamFail && !apFail, wireless: false });
+        links.push({ from: { x: 65, y: 70, z: -56 }, to: { x: 185, y: 70, z: -56 }, ok: !anyUpstreamFail && !apFail, wireless: false });
+        links.push({ from: { x: nearestRgvAp, y: 70, z: -56 }, to: { x: rgvX - 28, y: 16, z: 24 }, ok: !anyUpstreamFail && !apFail && !clientFail, wireless: true });
         links.push({ from: { x: rgvX - 14, y: 2, z: 24 }, to: { x: rgvX + 12, y: 2, z: 24 }, ok: isOk, wireless: false });
 
-        beacons.push({ pos: { x: -172, y: 30, z: -56 }, fail: upstreamFail });
+        beacons.push({ pos: { x: -136, y: 30, z: 26 }, fail: upstreamFail });
         beacons.push({ pos: { x: rgvX - 28, y: 28, z: 24 }, fail: clientFail });
         beacons.push({ pos: { x: rgvX + 24, y: 22, z: 24 }, fail: endpointFail });
 
-        tags.push({ pos: { x: -172, y: 48, z: -56 }, text: 'Switch', bg: '#0f172a', fg: '#e2e8f0' });
-        tags.push({ pos: { x: rgvX, y: 42, z: 24 }, text: 'RGV-01', bg: '#0284c7', fg: '#ffffff' });
+        tags.push({ pos: { x: -136, y: 50, z: 26 }, text: '3. Switch / Main PLC', bg: '#0f172a', fg: '#e2e8f0' });
+        tags.push({ pos: { x: rgvX - 32, y: 46, z: 24 }, text: '5. Edge AP', bg: '#0284c7', fg: '#ffffff' });
+        tags.push({ pos: { x: rgvX + 32, y: -24, z: 54 }, text: '6. Edge PLC', bg: '#0f172a', fg: '#fde047' });
       } else if (curEq === 'PLC_MAIN') {
-        addIndustrialCabinet(faces, -108, 6, 0, 68, 92, 50, upstreamFail, true, width, height);
-        addIndustrialCabinet(faces, 98, 8, 0, 86, 96, 54, endpointFail || clientFail, false, width, height);
+        // Full 6-point CVY / Lift Direct LAN chain cleanly spaced left-to-right
+        addWmsWcsUpstream({ x: -125, y: 12, z: 20 });
+        addIndustrialCabinet(faces, -125, -4, 20, 52, 74, 42, upstreamFail, true, width, height);
+        addIndustrialCabinet(faces, -20, 2, 20, 58, 84, 44, apFail, false, width, height);
+        addIndustrialCabinet(faces, 88, -2, 20, 54, 76, 42, clientFail, true, width, height);
+        addIndustrialCabinet(faces, 192, -6, 20, 50, 68, 38, endpointFail, false, width, height);
 
-        links.push({ from: { x: -74, y: 16, z: 0 }, to: { x: 55, y: 16, z: 0 }, ok: isOk, wireless: false });
+        links.push({ from: { x: -99, y: 12, z: 20 }, to: { x: -49, y: 12, z: 20 }, ok: !anyUpstreamFail && !apFail, wireless: false });
+        links.push({ from: { x: 9, y: 12, z: 20 }, to: { x: 61, y: 12, z: 20 }, ok: !anyUpstreamFail && !apFail && !clientFail, wireless: false });
+        links.push({ from: { x: 115, y: 12, z: 20 }, to: { x: 167, y: 12, z: 20 }, ok: isOk, wireless: false });
 
-        beacons.push({ pos: { x: -108, y: 60, z: 0 }, fail: upstreamFail });
-        beacons.push({ pos: { x: 98, y: 64, z: 0 }, fail: !upstreamFail && !isOk });
+        beacons.push({ pos: { x: -125, y: 40, z: 20 }, fail: upstreamFail });
+        beacons.push({ pos: { x: -20, y: 50, z: 20 }, fail: apFail });
+        beacons.push({ pos: { x: 88, y: 42, z: 20 }, fail: clientFail });
+        beacons.push({ pos: { x: 192, y: 36, z: 20 }, fail: endpointFail });
 
-        tags.push({ pos: { x: -108, y: 78, z: 0 }, text: 'Core Managed Switch', bg: '#0369a1', fg: '#ffffff' });
-        tags.push({ pos: { x: 98, y: 82, z: 0 }, text: 'PLC Main Cabinet', bg: '#0f172a', fg: '#34d399' });
+        tags.push({ pos: { x: -125, y: 58, z: 20 }, text: '3. Core Switch', bg: '#0369a1', fg: '#ffffff' });
+        tags.push({ pos: { x: -20, y: 68, z: 20 }, text: '4. Main PLC', bg: '#0f172a', fg: '#34d399' });
+        tags.push({ pos: { x: 88, y: 60, z: 20 }, text: '5. CVY / Lift', bg: '#0369a1', fg: '#ffffff' });
+        tags.push({ pos: { x: 192, y: 54, z: 20 }, text: '6. Edge PLC', bg: '#0f172a', fg: '#fde047' });
       } else if (curEq === 'ACCESS_POINT') {
         addIndustrialCabinet(faces, -140, -6, 10, 56, 68, 44, upstreamFail, true, width, height);
         addBox(faces, { x: 0, y: 18, z: -20 }, { x: 8, y: 116, z: 8 }, '#64748b', width, height);

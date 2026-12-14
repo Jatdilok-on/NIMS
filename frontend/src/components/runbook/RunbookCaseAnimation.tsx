@@ -60,7 +60,7 @@ function getNormalizedEquipmentKey(guideId: string, iconType: string): string {
   return 'PLC_MAIN';
 }
 
-type VisualFaultStage = 'NONE' | 'UPSTREAM' | 'AP' | 'CLIENT' | 'ENDPOINT';
+type VisualFaultStage = 'NONE' | 'WMS' | 'WCS' | 'UPSTREAM' | 'AP' | 'CLIENT' | 'ENDPOINT';
 
 function resolveFaultStage(
   failedNode: FlowNode | null,
@@ -68,6 +68,11 @@ function resolveFaultStage(
   totalNodes: number,
 ): VisualFaultStage {
   if (!failedNode || failedIdx === null) return 'NONE';
+  const lower = (failedNode.label || '').toLowerCase();
+  if (lower.includes('wms')) return 'WMS';
+  if (lower.includes('wcs')) return 'WCS';
+  if (lower.includes('main plc') && lower.includes('cvy') === false && failedIdx === 3) return 'AP';
+  if (lower.includes('cvy') || lower.includes('lift')) return 'CLIENT';
   if (failedNode.roleKind === 'CORE' || failedNode.roleKind === 'SWITCH') return 'UPSTREAM';
   if (failedNode.roleKind === 'AP') return 'AP';
   if (failedNode.roleKind === 'CLIENT') return 'CLIENT';
@@ -126,11 +131,91 @@ function RealisticEquipmentSvg({
     </defs>
   );
 
+  const wmsFault = faultStage === 'WMS';
+  const wcsFault = faultStage === 'WCS';
+  const anyServerFault = wmsFault || wcsFault;
+
+  const renderWmsWcsMiniBar = () => (
+    <g transform="translate(18, 18)">
+      <rect
+        x="0"
+        y="0"
+        width="96"
+        height="24"
+        rx="6"
+        fill="#0f172a"
+        stroke={wmsFault ? '#ef4444' : '#38bdf8'}
+        strokeWidth="1.5"
+      />
+      <circle cx="12" cy="12" r="3" fill={wmsFault ? '#ef4444' : '#10b981'} />
+      <text x="54" y="15.5" textAnchor="middle" fontSize="8.5" fontWeight="800" fill="#e2e8f0" className="font-mono">
+        1. WMS
+      </text>
+      <line
+        x1="48"
+        y1="24"
+        x2="48"
+        y2="34"
+        stroke={wmsFault || wcsFault ? '#ef4444' : '#10b981'}
+        strokeWidth="2"
+      />
+      <rect
+        x="0"
+        y="34"
+        width="96"
+        height="24"
+        rx="6"
+        fill="#0f172a"
+        stroke={wcsFault ? '#ef4444' : '#f59e0b'}
+        strokeWidth="1.5"
+      />
+      <circle cx="12" cy="46" r="3" fill={wmsFault || wcsFault ? '#ef4444' : '#10b981'} />
+      <text x="54" y="49.5" textAnchor="middle" fontSize="8.5" fontWeight="800" fill="#fde68a" className="font-mono">
+        2. WCS
+      </text>
+      <line
+        x1="48"
+        y1="58"
+        x2="48"
+        y2="74"
+        stroke={anyServerFault || faultStage === 'UPSTREAM' ? '#ef4444' : '#10b981'}
+        strokeWidth="2"
+      />
+    </g>
+  );
+
+  const renderUpstreamSwitchBox = (label: string, isFail: boolean) => (
+    <g transform="translate(18, 92)" filter={`url(#${uid}-shadow)`}>
+      <rect
+        x="0"
+        y="0"
+        width="96"
+        height="112"
+        rx="8"
+        fill={`url(#${uid}-metal)`}
+        stroke={isFail ? '#ef4444' : '#475569'}
+        strokeWidth="1.8"
+      />
+      <text x="48" y="17" textAnchor="middle" fontSize="8" fontWeight="800" fill="#7dd3fc" className="font-mono">
+        {label}
+      </text>
+      <rect x="10" y="26" width="76" height="24" rx="4" fill="#1e293b" stroke="#334155" />
+      {[16, 28, 40, 52, 64, 76].map((px, i) => (
+        <rect key={px} x={px} y="32" width="6" height="10" rx="1" fill={isFail ? '#ef4444' : i < 4 ? '#10b981' : '#334155'} />
+      ))}
+      <rect x="10" y="56" width="76" height="44" rx="4" fill="#1e293b" stroke="#334155" />
+      <circle cx="22" cy="70" r="3.5" fill={isFail ? '#ef4444' : '#10b981'} />
+      <text x="32" y="73" fontSize="7.5" fill="#e2e8f0" className="font-mono">LINK OK</text>
+      <circle cx="22" cy="86" r="3.5" fill={isFail ? '#ef4444' : '#10b981'} />
+      <text x="32" y="89" fontSize="7.5" fill="#94a3b8" className="font-mono">POE ON</text>
+    </g>
+  );
+
   // 1. SRM (Miniload Stacker Crane + High-Bay Rack + Bridge AP & Bridge CL + PLC Main)
   if (eqKey === 'SRM') {
     const craneX = isNormal ? 245 + wave * 185 : 310;
     const forkY = isNormal ? 142 - wave * 54 : 124;
-    const mainFault = faultStage === 'UPSTREAM';
+    const mainFault = faultStage === 'UPSTREAM' || anyServerFault;
     const apFault = faultStage === 'AP';
     const clientFault = faultStage === 'CLIENT';
     const plcFault = faultStage === 'ENDPOINT';
@@ -141,39 +226,24 @@ function RealisticEquipmentSvg({
         {defs}
         <rect x="8" y="8" width="704" height="214" rx="14" fill="#f8fafc" className="dark:fill-slate-950/80" stroke="#cbd5e1" strokeOpacity="0.6" />
 
-        {/* Left: PLC Main Cabinet + Managed Switch */}
-        <g transform="translate(24, 96)" filter={`url(#${uid}-shadow)`}>
-          <rect x="0" y="0" width="84" height="106" rx="8" fill={`url(#${uid}-metal)`} stroke={mainFault ? '#ef4444' : '#475569'} strokeWidth="1.8" />
-          <text x="42" y="15" textAnchor="middle" fontSize="8.5" fontWeight="800" fill="#94a3b8" className="font-mono">
-            PLC MAIN
-          </text>
-          {/* Switch strip */}
-          <rect x="8" y="22" width="68" height="20" rx="3" fill="#1e293b" stroke="#334155" />
-          {[15, 25, 35, 45, 55, 65].map((px, i) => (
-            <rect key={px} x={px} y="27" width="6" height="8" rx="1" fill={mainFault ? '#ef4444' : i < 4 ? '#10b981' : '#334155'} />
-          ))}
-          {/* PLC CPU */}
-          <rect x="8" y="48" width="68" height="48" rx="4" fill="#1e293b" stroke="#334155" />
-          <circle cx="20" cy="62" r="4" fill={mainFault ? '#ef4444' : '#10b981'} />
-          <text x="30" y="65" fontSize="7.5" fill="#e2e8f0" className="font-mono">RUN</text>
-          <circle cx="20" cy="78" r="4" fill={mainFault ? '#ef4444' : '#334155'} />
-          <text x="30" y="81" fontSize="7.5" fill={mainFault ? '#fca5a5' : '#64748b'} className="font-mono">ERR</text>
-        </g>
+        {/* Left: 1. WMS -> 2. WCS -> 3. Switch / PLC Main */}
+        {renderWmsWcsMiniBar()}
+        {renderUpstreamSwitchBox('3. SWITCH/PLC', mainFault)}
 
-        {/* Cat6 PoE Cable from PLC Main Switch -> Bridge AP */}
+        {/* Cat6 PoE Cable from Switch -> Bridge AP */}
         <path
-          d="M 66 96 L 66 44 L 122 44"
+          d="M 114 125 L 132 125 L 132 44 L 146 44"
           fill="none"
           stroke={mainFault || apFault ? '#ef4444' : '#2563eb'}
           strokeWidth="2.8"
           strokeDasharray={mainFault ? '5 4' : undefined}
         />
         {!mainFault && !apFault && playing && (
-          <circle cx={66 + 56 * packetT} cy="44" r="3.8" fill="#38bdf8" />
+          <circle cx={114 + 32 * packetT} cy={44 + 81 * (1 - packetT)} r="3.8" fill="#38bdf8" />
         )}
 
         {/* Wall-Mounted Directional Bridge AP Panel */}
-        <g transform="translate(122, 22)" filter={`url(#${uid}-shadow)`}>
+        <g transform="translate(142, 22)" filter={`url(#${uid}-shadow)`}>
           {/* Wall mount bracket */}
           <rect x="-8" y="14" width="10" height="16" rx="2" fill="#475569" />
           {/* Panel antenna housing */}
@@ -368,13 +438,14 @@ function RealisticEquipmentSvg({
 
   // 2. AMR (Autonomous Mobile Robot with LiDAR Scanner Dome, Lifting Deck, Safety Bumper & 3 Ceiling APs)
   if (eqKey === 'AMR') {
-    const amrX = isNormal ? 140 + wave * 400 : 360;
-    const apFault = faultStage === 'AP' || faultStage === 'UPSTREAM';
+    const amrX = isNormal ? 210 + wave * 420 : 425;
+    const swFault = faultStage === 'UPSTREAM' || anyServerFault;
+    const apFault = faultStage === 'AP' || swFault;
     const unitFault = faultStage === 'ENDPOINT' || faultStage === 'CLIENT';
     const apList = [
-      { x: 155, label: 'AP-01', off: false },
-      { x: 360, label: 'AP-02', off: apFault },
-      { x: 565, label: 'AP-03', off: false },
+      { x: 225, label: '4. AP-01', off: swFault },
+      { x: 425, label: '4. AP-02', off: apFault },
+      { x: 625, label: '4. AP-03', off: swFault },
     ];
     const nearestAp = apList.reduce((best, cand) =>
       Math.abs(cand.x - amrX) < Math.abs(best.x - amrX) ? cand : best,
@@ -386,24 +457,29 @@ function RealisticEquipmentSvg({
         {defs}
         <rect x="8" y="8" width="704" height="214" rx="14" fill="#f8fafc" className="dark:fill-slate-950/80" stroke="#cbd5e1" strokeOpacity="0.6" />
 
+        {/* Left Control Column: 1. WMS -> 2. WCS -> 3. Switch */}
+        {renderWmsWcsMiniBar()}
+        {renderUpstreamSwitchBox('3. SWITCH/PLC', swFault)}
+        <path d="M 114 120 L 146 120 L 146 24 L 165 24" fill="none" stroke={swFault ? '#ef4444' : '#2563eb'} strokeWidth="2.5" />
+
         {/* Ceiling Truss & 3 Enterprise Wi-Fi 6 APs */}
-        <rect x="36" y="20" width="648" height="8" rx="3" fill="#1e293b" />
+        <rect x="165" y="20" width="525" height="8" rx="3" fill="#1e293b" />
         {apList.map((ap) => (
           <g key={ap.label} transform={`translate(${ap.x}, 32)`} filter={`url(#${uid}-shadow)`}>
             <rect x="-44" y="0" width="88" height="28" rx="8" fill={`url(#${uid}-ap-white)`} stroke={ap.off ? '#ef4444' : '#0284c7'} strokeWidth="2" />
             <line x1="-28" y1="0" x2="-32" y2="-12" stroke="#475569" strokeWidth="2.5" strokeLinecap="round" />
             <line x1="28" y1="0" x2="32" y2="-12" stroke="#475569" strokeWidth="2.5" strokeLinecap="round" />
             <circle cx="-24" cy="14" r="3.5" fill={ap.off ? '#ef4444' : '#10b981'} />
-            <text x="6" y="17.5" textAnchor="middle" fontSize="9.5" fontWeight="800" fill="#0f172a" className="font-mono">
+            <text x="6" y="17.5" textAnchor="middle" fontSize="9" fontWeight="800" fill="#0f172a" className="font-mono">
               {ap.label}
             </text>
           </g>
         ))}
 
         {/* Warehouse Floor Guide Tape & QR Floor Markers */}
-        <rect x="64" y="166" width="592" height="12" rx="6" fill="#10b981" fillOpacity="0.16" />
-        <line x1="72" y1="172" x2="648" y2="172" stroke="#10b981" strokeWidth="2" strokeDasharray="8 6" />
-        {[140, 290, 440, 590].map((qx) => (
+        <rect x="165" y="166" width="525" height="12" rx="6" fill="#10b981" fillOpacity="0.16" />
+        <line x1="173" y1="172" x2="682" y2="172" stroke="#10b981" strokeWidth="2" strokeDasharray="8 6" />
+        {[220, 350, 480, 610].map((qx) => (
           <rect key={qx} x={qx} y="168" width="8" height="8" rx="1.5" fill="#0f172a" fillOpacity="0.35" />
         ))}
 
@@ -448,14 +524,15 @@ function RealisticEquipmentSvg({
 
   // 3. SHU (Deep-Lane Radio Pallet Shuttle inside Steel C-Channel Rack + 3 Zone APs)
   if (eqKey === 'SHU') {
-    const shuX = isNormal ? 190 + wave * 320 : 395;
-    const apFault = faultStage === 'AP' || faultStage === 'UPSTREAM';
+    const shuX = isNormal ? 220 + wave * 390 : 425;
+    const swFault = faultStage === 'UPSTREAM' || anyServerFault;
+    const apFault = faultStage === 'AP' || swFault;
     const rfFault = faultStage === 'CLIENT';
     const unitFault = faultStage === 'ENDPOINT';
     const shuAps = [
-      { x: 185, label: 'AP-01', off: false },
-      { x: 395, label: 'AP-02', off: apFault },
-      { x: 605, label: 'AP-03', off: false },
+      { x: 225, label: '4. AP-01', off: swFault },
+      { x: 425, label: '4. AP-02', off: apFault },
+      { x: 625, label: '4. AP-03', off: swFault },
     ];
     const nearestShuAp = shuAps.reduce((best, cand) =>
       Math.abs(cand.x - shuX) < Math.abs(best.x - shuX) ? cand : best,
@@ -467,15 +544,20 @@ function RealisticEquipmentSvg({
         {defs}
         <rect x="8" y="8" width="704" height="214" rx="14" fill="#f8fafc" className="dark:fill-slate-950/80" stroke="#cbd5e1" strokeOpacity="0.6" />
 
+        {/* Left Control Column: 1. WMS -> 2. WCS -> 3. Switch (No Main PLC) */}
+        {renderWmsWcsMiniBar()}
+        {renderUpstreamSwitchBox('3. SW (NO PLC)', swFault)}
+        <path d="M 114 120 L 146 120 L 146 21 L 165 21" fill="none" stroke={swFault ? '#ef4444' : '#2563eb'} strokeWidth="2.5" />
+
         {/* Overhead Truss & 3 Zone APs */}
-        <rect x="52" y="18" width="628" height="7" rx="3" fill="#1e293b" />
+        <rect x="165" y="18" width="525" height="7" rx="3" fill="#1e293b" />
         {shuAps.map((ap) => (
           <g key={ap.label} transform={`translate(${ap.x}, 28)`} filter={`url(#${uid}-shadow)`}>
-            <rect x="-40" y="0" width="80" height="26" rx="7" fill={`url(#${uid}-ap-white)`} stroke={ap.off ? '#ef4444' : '#0284c7'} strokeWidth="2" />
+            <rect x="-42" y="0" width="84" height="26" rx="7" fill={`url(#${uid}-ap-white)`} stroke={ap.off ? '#ef4444' : '#0284c7'} strokeWidth="2" />
             <line x1="-24" y1="0" x2="-28" y2="-10" stroke="#475569" strokeWidth="2.2" strokeLinecap="round" />
             <line x1="24" y1="0" x2="28" y2="-10" stroke="#475569" strokeWidth="2.2" strokeLinecap="round" />
             <circle cx="-22" cy="13" r="3.2" fill={ap.off ? '#ef4444' : '#10b981'} />
-            <text x="8" y="16.5" textAnchor="middle" fontSize="9" fontWeight="800" fill="#0f172a" className="font-mono">
+            <text x="8" y="16.5" textAnchor="middle" fontSize="8.8" fontWeight="800" fill="#0f172a" className="font-mono">
               {ap.label}
             </text>
           </g>
@@ -485,9 +567,9 @@ function RealisticEquipmentSvg({
         <g>
           {[96, 156].map((ry) => (
             <g key={ry}>
-              <rect x="76" y={ry + 18} width="600" height="10" rx="2" fill="#334155" fillOpacity="0.25" stroke="#475569" strokeOpacity="0.4" />
+              <rect x="165" y={ry + 18} width="525" height="10" rx="2" fill="#334155" fillOpacity="0.25" stroke="#475569" strokeOpacity="0.4" />
               {/* Stored Wooden Pallets at Rack Ends */}
-              {[90, 616].map((px) => (
+              {[178, 632].map((px) => (
                 <g key={px}>
                   <rect x={px} y={ry + 12} width="46" height="5" rx="1" fill={`url(#${uid}-wood)`} />
                   <rect x={px + 3} y={ry - 6} width="40" height="18" rx="2" fill="#0ea5e9" fillOpacity="0.22" stroke="#0284c7" strokeOpacity="0.45" />
@@ -526,14 +608,15 @@ function RealisticEquipmentSvg({
 
   // 4. RGV (Twin-Rail Transfer Car with Roller Conveyor & 3 Overhead APs)
   if (eqKey === 'RGV') {
-    const rgvX = isNormal ? 140 + wave * 420 : 360;
-    const apFault = faultStage === 'AP' || faultStage === 'UPSTREAM';
+    const rgvX = isNormal ? 215 + wave * 395 : 425;
+    const swFault = faultStage === 'UPSTREAM' || anyServerFault;
+    const apFault = faultStage === 'AP' || swFault;
     const clientFault = faultStage === 'CLIENT';
     const plcFault = faultStage === 'ENDPOINT';
     const rgvAps = [
-      { x: 155, label: 'AP-01', off: false },
-      { x: 360, label: 'AP-02', off: apFault },
-      { x: 565, label: 'AP-03', off: false },
+      { x: 225, label: '4. AP-01', off: swFault },
+      { x: 425, label: '4. AP-02', off: apFault },
+      { x: 625, label: '4. AP-03', off: swFault },
     ];
     const nearestRgvAp = rgvAps.reduce((best, cand) =>
       Math.abs(cand.x - rgvX) < Math.abs(best.x - rgvX) ? cand : best,
@@ -545,25 +628,30 @@ function RealisticEquipmentSvg({
         {defs}
         <rect x="8" y="8" width="704" height="214" rx="14" fill="#f8fafc" className="dark:fill-slate-950/80" stroke="#cbd5e1" strokeOpacity="0.6" />
 
+        {/* Left Control Column: 1. WMS -> 2. WCS -> 3. Switch */}
+        {renderWmsWcsMiniBar()}
+        {renderUpstreamSwitchBox('3. SWITCH/PLC', swFault)}
+        <path d="M 114 120 L 146 120 L 146 21 L 165 21" fill="none" stroke={swFault ? '#ef4444' : '#2563eb'} strokeWidth="2.5" />
+
         {/* Overhead Truss & 3 Trackside APs */}
-        <rect x="36" y="18" width="648" height="7" rx="3" fill="#1e293b" />
+        <rect x="165" y="18" width="525" height="7" rx="3" fill="#1e293b" />
         {rgvAps.map((ap) => (
           <g key={ap.label} transform={`translate(${ap.x}, 28)`} filter={`url(#${uid}-shadow)`}>
             <rect x="-44" y="0" width="88" height="28" rx="8" fill={`url(#${uid}-ap-white)`} stroke={ap.off ? '#ef4444' : '#0284c7'} strokeWidth="2" />
             <line x1="-28" y1="0" x2="-32" y2="-10" stroke="#475569" strokeWidth="2.2" strokeLinecap="round" />
             <line x1="28" y1="0" x2="32" y2="-10" stroke="#475569" strokeWidth="2.2" strokeLinecap="round" />
             <circle cx="-24" cy="14" r="3.5" fill={ap.off ? '#ef4444' : '#10b981'} />
-            <text x="6" y="17.5" textAnchor="middle" fontSize="9.5" fontWeight="800" fill="#0f172a" className="font-mono">
+            <text x="6" y="17.5" textAnchor="middle" fontSize="9" fontWeight="800" fill="#0f172a" className="font-mono">
               {ap.label}
             </text>
           </g>
         ))}
 
         {/* Heavy-Duty Twin I-Beam Steel Rails + Sleepers */}
-        <rect x="44" y="156" width="632" height="5" rx="1.5" fill="#475569" />
-        <rect x="44" y="182" width="632" height="5" rx="1.5" fill="#475569" />
-        {Array.from({ length: 18 }).map((_, i) => (
-          <rect key={i} x={60 + i * 35} y="156" width="4" height="31" fill="#94a3b8" fillOpacity="0.45" />
+        <rect x="165" y="156" width="525" height="5" rx="1.5" fill="#475569" />
+        <rect x="165" y="182" width="525" height="5" rx="1.5" fill="#475569" />
+        {Array.from({ length: 15 }).map((_, i) => (
+          <rect key={i} x={175 + i * 35} y="156" width="4" height="31" fill="#94a3b8" fillOpacity="0.45" />
         ))}
 
         {/* Wi-Fi Wave Link AP <-> RGV Onboard Client */}
@@ -792,85 +880,85 @@ function RealisticEquipmentSvg({
     );
   }
 
-  // 7. PLC_MAIN (19" Managed Core Switch + Fiber Uplink + Siemens-Style S7 Modular PLC Cabinet)
-  const swFault = faultStage === 'UPSTREAM' || faultStage === 'AP';
-  const plcFault = faultStage === 'ENDPOINT' || faultStage === 'CLIENT';
+  // 7. PLC_MAIN (6-Point CVY / Lift Direct LAN: WMS -> WCS -> Core Switch -> Main PLC -> CVY/Lift -> Edge PLC)
+  const swFault = faultStage === 'UPSTREAM' || anyServerFault;
+  const mainPlcFault = faultStage === 'AP';
+  const cvyFault = faultStage === 'CLIENT';
+  const edgePlcFault = faultStage === 'ENDPOINT';
 
   return (
     <svg viewBox="0 0 720 230" className="w-full h-48 sm:h-56 select-none">
       {defs}
       <rect x="8" y="8" width="704" height="214" rx="14" fill="#f8fafc" className="dark:fill-slate-950/80" stroke="#cbd5e1" strokeOpacity="0.6" />
 
-      {/* Core Managed Switch */}
-      <g transform="translate(32, 66)" filter={`url(#${uid}-shadow)`}>
-        <rect x="0" y="0" width="196" height="96" rx="10" fill={`url(#${uid}-metal)`} stroke={swFault ? '#ef4444' : '#475569'} strokeWidth="1.8" />
-        <text x="98" y="18" textAnchor="middle" fontSize="9" fontWeight="800" fill="#7dd3fc" className="font-mono">
-          CORE / ACCESS SWITCH
+      {renderWmsWcsMiniBar()}
+
+      {/* 3. Core Managed Switch (Aligned below 1. WMS -> 2. WCS) */}
+      <g transform="translate(18, 92)" filter={`url(#${uid}-shadow)`}>
+        <rect x="0" y="0" width="132" height="112" rx="10" fill={`url(#${uid}-metal)`} stroke={swFault ? '#ef4444' : '#475569'} strokeWidth="1.8" />
+        <text x="66" y="18" textAnchor="middle" fontSize="8" fontWeight="800" fill="#7dd3fc" className="font-mono">
+          3. CORE SWITCH
         </text>
-        <rect x="14" y="28" width="168" height="44" rx="4" fill="#1e293b" stroke="#334155" />
-        {Array.from({ length: 7 }).map((_, i) => (
-          <g key={i} transform={`translate(${22 + i * 22}, 36)`}>
+        <rect x="10" y="28" width="112" height="44" rx="4" fill="#1e293b" stroke="#334155" />
+        {Array.from({ length: 5 }).map((_, i) => (
+          <g key={i} transform={`translate(${16 + i * 20}, 36)`}>
             <rect x="0" y="7" width="14" height="12" rx="1.5" fill="#0f172a" stroke="#475569" />
-            <circle cx="7" cy="2" r="2.5" fill={i === 0 ? (swFault ? '#ef4444' : '#10b981') : i < 5 ? '#10b981' : '#334155'} />
+            <circle cx="7" cy="2" r="2.5" fill={i === 0 ? (swFault ? '#ef4444' : '#10b981') : '#10b981'} />
           </g>
         ))}
-        <text x="98" y="85" textAnchor="middle" fontSize="7.5" fill="#94a3b8" className="font-mono">
-          Link/ACT: {swFault ? 'PORT DARK' : '1Gbps FULL'}
+        <text x="66" y="92" textAnchor="middle" fontSize="7.5" fill="#94a3b8" className="font-mono">
+          {swFault ? 'PORT DARK' : '1Gbps FULL'}
         </text>
       </g>
 
-      {/* Cat6 Patch Cord */}
-      <line
-        x1="228"
-        y1="114"
-        x2="334"
-        y2="114"
-        stroke={swFault ? '#ef4444' : '#2563eb'}
-        strokeWidth="3.2"
-        strokeDasharray={swFault ? '5 4' : undefined}
-      />
-      {!swFault && playing && <circle cx={228 + 106 * packetT} cy="114" r="4.2" fill="#38bdf8" />}
-      {swFault && (
-        <g transform="translate(281, 114)">
-          <circle r="10" fill="#ef4444" />
-          <path d="M-4 -4 L4 4 M4 -4 L-4 4" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" />
-        </g>
-      )}
+      {/* LAN 3 -> 4 */}
+      <line x1="150" y1="148" x2="192" y2="148" stroke={swFault || mainPlcFault ? '#ef4444' : '#2563eb'} strokeWidth="3" />
+      {!swFault && !mainPlcFault && playing && <circle cx={150 + 42 * packetT} cy="148" r="4" fill="#38bdf8" />}
 
-      {/* Modular Industrial PLC Main Rack (24V PSU + CPU + I/O Cards) */}
-      <g transform="translate(334, 34)" filter={`url(#${uid}-shadow)`}>
-        <rect x="0" y="0" width="350" height="162" rx="10" fill={`url(#${uid}-metal)`} stroke={plcFault ? '#ef4444' : '#334155'} strokeWidth="2" />
-        <text x="175" y="18" textAnchor="middle" fontSize="9.5" fontWeight="800" fill="#e2e8f0" className="font-mono">
-          PLC MAIN CABINET (DIN-RAIL RACK)
+      {/* 4. Main PLC */}
+      <g transform="translate(192, 76)" filter={`url(#${uid}-shadow)`}>
+        <rect x="0" y="0" width="144" height="128" rx="10" fill={`url(#${uid}-metal)`} stroke={mainPlcFault ? '#ef4444' : '#334155'} strokeWidth="2" />
+        <text x="72" y="18" textAnchor="middle" fontSize="8.5" fontWeight="800" fill="#34d399" className="font-mono">
+          4. MAIN PLC
         </text>
-        {/* 24VDC PSU Module */}
-        <rect x="14" y="28" width="76" height="120" rx="5" fill="#1e293b" stroke="#475569" />
-        <text x="52" y="45" textAnchor="middle" fontSize="8" fontWeight="700" fill="#94a3b8" className="font-mono">PSU 24V</text>
-        <circle cx="52" cy="74" r="5" fill="#10b981" />
-        <text x="52" y="92" textAnchor="middle" fontSize="7" fill="#6ee7b7" className="font-mono">DC OK</text>
+        <rect x="14" y="28" width="116" height="84" rx="5" fill="#1e293b" stroke="#475569" />
+        <circle cx="30" cy="50" r="4" fill={mainPlcFault ? '#f59e0b' : '#10b981'} />
+        <text x="42" y="53" fontSize="8" fill="#e2e8f0" className="font-mono">RUN</text>
+        <circle cx="30" cy="70" r="4" fill={mainPlcFault ? '#ef4444' : '#334155'} />
+        <text x="42" y="73" fontSize="8" fill={mainPlcFault ? '#fca5a5' : '#64748b'} className="font-mono">SF / ERR</text>
+        <circle cx="30" cy="90" r="4" fill={swFault ? '#ef4444' : '#10b981'} />
+        <text x="42" y="93" fontSize="8" fill="#e2e8f0" className="font-mono">ETH LINK</text>
+      </g>
 
-        {/* CPU Module */}
-        <rect x="98" y="28" width="124" height="120" rx="5" fill="#1e293b" stroke={plcFault ? '#ef4444' : '#3b82f6'} strokeWidth="1.5" />
-        <text x="160" y="45" textAnchor="middle" fontSize="8.5" fontWeight="800" fill="#7dd3fc" className="font-mono">PLC CPU</text>
-        <circle cx="118" cy="68" r="4.5" fill={plcFault ? '#f59e0b' : '#10b981'} />
-        <text x="130" y="71" fontSize="8" fill="#e2e8f0" className="font-mono">RUN</text>
-        <circle cx="118" cy="88" r="4.5" fill={plcFault ? '#ef4444' : '#334155'} />
-        <text x="130" y="91" fontSize="8" fill={plcFault ? '#fca5a5' : '#64748b'} className="font-mono">SF / ERR</text>
-        <circle cx="118" cy="108" r="4.5" fill={swFault ? '#ef4444' : '#10b981'} />
-        <text x="130" y="111" fontSize="8" fill="#e2e8f0" className="font-mono">ETH LINK</text>
+      {/* LAN 4 -> 5 */}
+      <line x1="336" y1="148" x2="380" y2="148" stroke={swFault || mainPlcFault || cvyFault ? '#ef4444' : '#2563eb'} strokeWidth="3" />
+      {!swFault && !mainPlcFault && !cvyFault && playing && <circle cx={336 + 44 * packetT} cy="148" r="4" fill="#38bdf8" />}
 
-        {/* I/O Cards */}
-        {[230, 286].map((ix, idx) => (
-          <g key={ix}>
-            <rect x={ix} y="28" width="48" height="120" rx="5" fill="#1e293b" stroke="#475569" />
-            <text x={ix + 24} y="45" textAnchor="middle" fontSize="7.5" fontWeight="700" fill="#94a3b8" className="font-mono">
-              I/O {idx + 1}
-            </text>
-            {[62, 78, 94, 110].map((ly) => (
-              <circle key={ly} cx={ix + 16} cy={ly} r="2.5" fill={plcFault ? '#f59e0b' : '#10b981'} />
-            ))}
-          </g>
-        ))}
+      {/* 5. CVY / Lift Direct LAN Cabinet */}
+      <g transform="translate(380, 92)" filter={`url(#${uid}-shadow)`}>
+        <rect x="0" y="0" width="138" height="112" rx="10" fill={`url(#${uid}-metal)`} stroke={cvyFault ? '#ef4444' : '#0284c7'} strokeWidth="1.8" />
+        <text x="69" y="20" textAnchor="middle" fontSize="8.5" fontWeight="800" fill="#7dd3fc" className="font-mono">
+          5. CVY / LIFT
+        </text>
+        <rect x="14" y="34" width="110" height="54" rx="5" fill="#1e293b" stroke="#334155" />
+        <circle cx="32" cy="61" r="4" fill={cvyFault ? '#ef4444' : '#10b981'} />
+        <text x="44" y="64" fontSize="7.5" fill="#e2e8f0" className="font-mono">DIRECT LAN</text>
+      </g>
+
+      {/* LAN 5 -> 6 */}
+      <line x1="518" y1="148" x2="560" y2="148" stroke={swFault || mainPlcFault || cvyFault || edgePlcFault ? '#ef4444' : '#2563eb'} strokeWidth="3" />
+      {!swFault && !mainPlcFault && !cvyFault && !edgePlcFault && playing && <circle cx={518 + 42 * packetT} cy="148" r="4" fill="#38bdf8" />}
+
+      {/* 6. Edge PLC */}
+      <g transform="translate(560, 92)" filter={`url(#${uid}-shadow)`}>
+        <rect x="0" y="0" width="134" height="112" rx="10" fill={`url(#${uid}-metal)`} stroke={edgePlcFault ? '#ef4444' : '#10b981'} strokeWidth="1.8" />
+        <text x="67" y="20" textAnchor="middle" fontSize="8.5" fontWeight="800" fill="#fde047" className="font-mono">
+          6. EDGE PLC
+        </text>
+        <circle cx="34" cy="61" r="4.5" fill={edgePlcFault ? '#ef4444' : '#10b981'} />
+        <text x="46" y="64" fontSize="8" fill="#e2e8f0" className="font-mono">
+          {edgePlcFault ? 'FAULT' : 'RUN OK'}
+        </text>
       </g>
     </svg>
   );
