@@ -348,6 +348,7 @@ while ($true) {
       '  pause',
       '  exit /b 1',
       ')',
+      'powershell -NoProfile -ExecutionPolicy Bypass -Command "$s = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1); Set-ScheduledTask -TaskName \'NIMS Server Resource Agent\' -Settings $s | Out-Null" >nul 2>&1',
       '',
       'schtasks /Run /TN "NIMS Server Resource Agent"',
       'echo.',

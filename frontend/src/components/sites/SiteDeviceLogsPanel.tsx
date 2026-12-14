@@ -678,9 +678,75 @@ export function SiteDeviceLogsPanel({
         </div>
       )}
 
-      {/* Table */}
+      {/* Table (Desktop) & Card List (Mobile) */}
       <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden">
-        <div className="overflow-x-auto">
+        <div className="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
+          {data.logs.map((row) => {
+            const det = (row.details || {}) as Record<string, unknown>;
+            const isTransition = row.action === 'DEVICE_STATUS_TRANSITION';
+            const toStatus = String(det.toStatus || '');
+            const fromStatus = String(det.fromStatus || '');
+            const isDown = isTransition && toStatus === 'OFFLINE';
+            const isUp = isTransition && toStatus === 'ONLINE';
+            return (
+              <div
+                key={`m-${row.id}`}
+                onClick={() => setSelectedLog(row)}
+                className="p-3.5 space-y-2 active:bg-slate-50 dark:active:bg-slate-800/50 cursor-pointer"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="font-semibold text-sm text-slate-900 dark:text-slate-100 truncate">
+                      {row.deviceName || '-'}
+                    </div>
+                    <div className="text-[11px] font-mono text-sky-600 dark:text-sky-400 truncate">
+                      {row.deviceIp || '-'}
+                      {row.deviceCategory ? ` • ${row.deviceCategory}` : ''}
+                    </div>
+                  </div>
+                  {isDown ? (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-500/15 text-rose-500 border border-rose-500/30 shrink-0">
+                      <ArrowDownCircle className="w-3 h-3" /> DOWN
+                    </span>
+                  ) : isUp ? (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 shrink-0">
+                      <ArrowUpCircle className="w-3 h-3" /> UP
+                    </span>
+                  ) : (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 shrink-0">
+                      {row.action}
+                    </span>
+                  )}
+                </div>
+                {isTransition && (
+                  <div className="text-xs font-mono text-slate-500 flex flex-wrap items-center gap-1.5">
+                    <span>{fromStatus || '?'}</span>
+                    <span>→</span>
+                    <span className={isDown ? 'text-rose-500 font-bold' : 'text-emerald-500 font-bold'}>
+                      {toStatus}
+                    </span>
+                    {det.latencyMs != null && <span>({String(det.latencyMs)} ms)</span>}
+                  </div>
+                )}
+                <div className="flex items-center justify-between text-[11px] font-mono text-slate-400">
+                  <span>{formatThaiTimeDate(row.createdAt)}</span>
+                  <span className="text-sky-600 dark:text-sky-400 font-sans font-medium">
+                    {tx('ดูข้อมูล →', 'View →', '查看 →', '詳細 →')}
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+          {data.logs.length === 0 && (
+            <div className="px-4 py-8 text-center text-xs text-slate-400">
+              {loading
+                ? tx('กำลังโหลด Log...', 'Loading logs...', '加载日志中...', 'ログ読み込み中...')
+                : tx('ยังไม่มีประวัติ Device Down / Up ใน Site นี้', 'No device status logs found for this site yet.', '该站点暂无设备状态日志', 'このサイトの機器ステータスログはまだありません')}
+            </div>
+          )}
+        </div>
+
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left text-xs sm:text-sm">
             <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-slate-500 text-xs">
               <tr>

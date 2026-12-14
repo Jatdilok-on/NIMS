@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { DeviceCategory, DeviceStatus, Prisma } from '@prisma/client';
+import { DeviceCategory, DeviceStatus, Prisma, RoleCode } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { authenticate } from '../middleware/auth';
 import { getPermittedSiteIds, hasSitePermission, requireSitePermission } from '../middleware/rbac';
@@ -92,7 +92,7 @@ router.get('/global-search', async (req, res, next) => {
   try {
     const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
     if (!q || q.length < 2) {
-      res.json({ devices: [], subnets: [], documents: [], diagrams: [] });
+      res.json({ devices: [], subnets: [], documents: [], diagrams: [], serverHosts: [], nasJobs: [] });
       return;
     }
 
@@ -101,10 +101,26 @@ router.get('/global-search', async (req, res, next) => {
     const permittedDocSiteIds = getPermittedSiteIds(req.user!, 'canViewDocuments');
     const permittedDiagramSiteIds = getPermittedSiteIds(req.user!, 'canViewDiagram');
 
+    const isSuperAdmin = req.user!.roleCode === RoleCode.SUPER_ADMIN;
+    const isDefaultMonRole =
+      req.user!.roleCode === RoleCode.SITE_ADMIN || req.user!.roleCode === RoleCode.NETWORK_ENGINEER;
+    const permittedServerSiteIds = isSuperAdmin
+      ? null
+      : req.user!.sitePermissions
+          .filter((p) => p.canViewServerMonitor === true || (p.canViewServerMonitor == null && isDefaultMonRole))
+          .map((p) => p.siteId);
+    const permittedNasSiteIds = isSuperAdmin
+      ? null
+      : req.user!.sitePermissions
+          .filter((p) => p.canViewNasMonitor === true || (p.canViewNasMonitor == null && isDefaultMonRole))
+          .map((p) => p.siteId);
+
     const canQueryDevices = permittedInventorySiteIds === null || permittedInventorySiteIds.length > 0;
     const canQuerySubnets = permittedIpamSiteIds === null || permittedIpamSiteIds.length > 0;
     const canQueryDocs = permittedDocSiteIds === null || permittedDocSiteIds.length > 0;
     const canQueryDiagrams = permittedDiagramSiteIds === null || permittedDiagramSiteIds.length > 0;
+    const canQueryServers = permittedServerSiteIds === null || permittedServerSiteIds.length > 0;
+    const canQueryNas = permittedNasSiteIds === null || permittedNasSiteIds.length > 0;
 
     const deviceSiteScope =
       permittedInventorySiteIds !== null ? { siteId: { in: permittedInventorySiteIds } } : {};
@@ -114,8 +130,12 @@ router.get('/global-search', async (req, res, next) => {
       permittedDocSiteIds !== null ? { siteId: { in: permittedDocSiteIds } } : {};
     const diagramSiteScope =
       permittedDiagramSiteIds !== null ? { siteId: { in: permittedDiagramSiteIds } } : {};
+    const serverSiteScope =
+      permittedServerSiteIds !== null ? { siteId: { in: permittedServerSiteIds } } : {};
+    const nasSiteScope =
+      permittedNasSiteIds !== null ? { siteId: { in: permittedNasSiteIds } } : {};
 
-    const [devices, subnets, documents, diagrams] = await Promise.all([
+    const [devices, subnets, documents, diagrams, serverHosts, nasJobs] = await Promise.all([
       canQueryDevices
         ? prisma.device.findMany({
             where: {
@@ -194,6 +214,55 @@ router.get('/global-search', async (req, res, next) => {
             orderBy: { updatedAt: 'desc' },
           })
         : Promise.resolve([]),
+      canQueryServers
+        ? prisma.serverMonitorHost.findMany({
+            where: {
+              ...serverSiteScope,
+              OR: [
+                { hostname: { contains: q, mode: 'insensitive' } },
+                { osVersion: { contains: q, mode: 'insensitive' } },
+                { device: { name: { contains: q, mode: 'insensitive' } } },
+                { device: { managementIp: { contains: q, mode: 'insensitive' } } },
+              ],
+            },
+            select: {
+              id: true,
+              siteId: true,
+              platform: true,
+              healthState: true,
+              osVersion: true,
+              device: {
+                select: {
+                  name: true,
+                  managementIp: true,
+                  site: { select: { id: true, siteCode: true } },
+                },
+              },
+            },
+            take: 10,
+          })
+        : Promise.resolve([]),
+      canQueryNas
+        ? prisma.nasBackupJob.findMany({
+            where: {
+              ...nasSiteScope,
+              OR: [
+                { jobName: { contains: q, mode: 'insensitive' } },
+                { sourceName: { contains: q, mode: 'insensitive' } },
+                { destinationName: { contains: q, mode: 'insensitive' } },
+              ],
+            },
+            select: {
+              id: true,
+              siteId: true,
+              jobName: true,
+              sourceName: true,
+              destinationName: true,
+              lastStatus: true,
+            },
+            take: 10,
+          })
+        : Promise.resolve([]),
     ]);
 
     const uniqueSiteIds = Array.from(new Set(devices.map((d) => d.siteId)));
@@ -205,6 +274,8 @@ router.get('/global-search', async (req, res, next) => {
       subnets,
       documents,
       diagrams,
+      serverHosts,
+      nasJobs,
     });
   } catch (err) {
     next(err);

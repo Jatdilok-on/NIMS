@@ -66,6 +66,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       kind: string;
       site?: { id: string; siteCode: string };
     }>;
+    serverHosts?: Array<{
+      id: string;
+      siteId: string;
+      platform: string;
+      healthState: string;
+      osVersion?: string | null;
+      device: {
+        name: string;
+        managementIp?: string | null;
+        site?: { id: string; siteCode: string };
+      };
+    }>;
+    nasJobs?: Array<{
+      id: string;
+      siteId: string;
+      jobName: string;
+      sourceName: string;
+      destinationName: string;
+      lastStatus?: string | null;
+      site?: { id: string; siteCode: string };
+    }>;
   } | null>(null);
   const [searching, setSearching] = useState(false);
 
@@ -93,14 +114,35 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             documentType: string;
             site?: { id: string; siteCode: string };
           }>;
-          diagrams?: Array<{
-            id: string;
-            siteId: string;
-            title: string;
-            kind: string;
-            site?: { id: string; siteCode: string };
-          }>;
-        }>(`/devices/global-search?q=${encodeURIComponent(q)}`);
+            diagrams?: Array<{
+              id: string;
+              siteId: string;
+              title: string;
+              kind: string;
+              site?: { id: string; siteCode: string };
+            }>;
+            serverHosts?: Array<{
+              id: string;
+              siteId: string;
+              platform: string;
+              healthState: string;
+              osVersion?: string | null;
+              device: {
+                name: string;
+                managementIp?: string | null;
+                site?: { id: string; siteCode: string };
+              };
+            }>;
+            nasJobs?: Array<{
+              id: string;
+              siteId: string;
+              jobName: string;
+              sourceName: string;
+              destinationName: string;
+              lastRunStatus?: string | null;
+              site?: { id: string; siteCode: string };
+            }>;
+          }>(`/devices/global-search?q=${encodeURIComponent(q)}`);
         setSearchResults(res);
       } catch {
         setSearchResults(null);
@@ -372,7 +414,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   {searchResults.devices.length === 0 &&
                   searchResults.subnets.length === 0 &&
                   (searchResults.documents?.length ?? 0) === 0 &&
-                  (searchResults.diagrams?.length ?? 0) === 0 ? (
+                  (searchResults.diagrams?.length ?? 0) === 0 &&
+                  (searchResults.serverHosts?.length ?? 0) === 0 &&
+                  (searchResults.nasJobs?.length ?? 0) === 0 ? (
                     <div className="p-4 text-sm text-[var(--nims-muted)] text-center">
                       {t('header.noSearchResults')}
                     </div>
@@ -484,6 +528,70 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                           </div>
                           <span className="px-2 py-0.5 rounded-md bg-teal-500/12 text-teal-600 dark:text-teal-400 text-xs font-semibold shrink-0">
                             {doc.site?.siteCode}
+                          </span>
+                        </button>
+                      ))}
+                      {(searchResults.serverHosts ?? []).map((srv) => (
+                        <button
+                          key={srv.id}
+                          onClick={() => {
+                            setSearchResults(null);
+                            setSearchQuery('');
+                            router.push('/server-monitor');
+                          }}
+                          className="w-full text-left px-4 py-2.5 hover:bg-slate-500/8 flex items-center justify-between gap-3 cursor-pointer transition"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <span className="h-8 w-8 rounded-lg bg-sky-500/10 text-sky-500 flex items-center justify-center shrink-0">
+                              <Server className="h-4 w-4" />
+                            </span>
+                            <div className="min-w-0">
+                              <div className="text-sm font-semibold truncate">
+                                {srv.device.name}{' '}
+                                <span className="text-xs font-normal text-[var(--nims-muted)]">
+                                  ({srv.healthState})
+                                </span>
+                              </div>
+                              <div className="text-xs text-[var(--nims-muted)] font-mono truncate">
+                                Server Monitor • {srv.device.managementIp || '-'} • {srv.platform}
+                              </div>
+                            </div>
+                          </div>
+                          <span className="px-2 py-0.5 rounded-md bg-sky-500/12 text-sky-500 text-xs font-semibold shrink-0">
+                            {srv.device.site?.siteCode || 'SRV'}
+                          </span>
+                        </button>
+                      ))}
+                      {(searchResults.nasJobs ?? []).map((job) => (
+                        <button
+                          key={job.id}
+                          onClick={() => {
+                            setSearchResults(null);
+                            setSearchQuery('');
+                            router.push('/nas-monitor');
+                          }}
+                          className="w-full text-left px-4 py-2.5 hover:bg-slate-500/8 flex items-center justify-between gap-3 cursor-pointer transition"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <span className="h-8 w-8 rounded-lg bg-indigo-500/10 text-indigo-500 flex items-center justify-center shrink-0">
+                              <HardDrive className="h-4 w-4" />
+                            </span>
+                            <div className="min-w-0">
+                              <div className="text-sm font-semibold truncate">
+                                {job.jobName}{' '}
+                                {job.lastStatus ? (
+                                  <span className="text-xs font-normal text-[var(--nims-muted)]">
+                                    ({job.lastStatus})
+                                  </span>
+                                ) : null}
+                              </div>
+                              <div className="text-xs text-[var(--nims-muted)] truncate">
+                                NAS Backup • {job.sourceName} → {job.destinationName}
+                              </div>
+                            </div>
+                          </div>
+                          <span className="px-2 py-0.5 rounded-md bg-indigo-500/12 text-indigo-500 text-xs font-semibold shrink-0">
+                            {job.site?.siteCode || 'NAS'}
                           </span>
                         </button>
                       ))}

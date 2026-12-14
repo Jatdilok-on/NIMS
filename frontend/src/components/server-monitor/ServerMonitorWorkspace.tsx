@@ -13,6 +13,7 @@ import {
   HardDrive,
   Lock,
   MemoryStick,
+  MoreHorizontal,
   Network,
   Pause,
   Play,
@@ -264,6 +265,21 @@ export function ServerMonitorWorkspace() {
   const [hostPlatformFilter, setHostPlatformFilter] = useState<'ALL' | ServerHostItem['platform']>('ALL');
   const [deleteTargetHost, setDeleteTargetHost] = useState<ServerHostItem | null>(null);
   const [deletingHost, setDeletingHost] = useState(false);
+  const [openActionMenuId, setOpenActionMenuId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!openActionMenuId) return;
+    const closeMenu = () => setOpenActionMenuId(null);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeMenu();
+    };
+    document.addEventListener('mousedown', closeMenu);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', closeMenu);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [openActionMenuId]);
 
   // Server Telemetry Logs state
   const [telemetryLogs, setTelemetryLogs] = useState<ServerTelemetryLogRow[]>([]);
@@ -1642,11 +1658,11 @@ export function ServerMonitorWorkspace() {
                         </span>
                       )}
                     </div>
-                    <div className="flex flex-wrap gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <button
                         type="button"
                         onClick={() => void handleViewHistory(h)}
-                        className="px-2.5 py-1 rounded-lg border border-sky-500/30 bg-sky-500/10 text-sky-400 hover:bg-sky-500/20 inline-flex items-center gap-1"
+                        className="px-2.5 py-1 rounded-lg border border-sky-500/30 bg-sky-500/10 text-sky-600 dark:text-sky-400 hover:bg-sky-500/20 inline-flex items-center gap-1 cursor-pointer transition"
                       >
                         <Activity className="w-3.5 h-3.5" /> {tx('กราฟ', 'Chart', '图表', 'グラフ')}
                       </button>
@@ -1657,7 +1673,7 @@ export function ServerMonitorWorkspace() {
                           setLogPage(1);
                           setActiveTab('logs');
                         }}
-                        className="px-2.5 py-1 rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20 inline-flex items-center gap-1"
+                        className="px-2.5 py-1 rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-300 hover:bg-amber-500/20 inline-flex items-center gap-1 cursor-pointer transition"
                       >
                         <ScrollText className="w-3.5 h-3.5" /> {tx('ดู Log', 'Logs', '日志', 'ログ')}
                       </button>
@@ -1665,57 +1681,92 @@ export function ServerMonitorWorkspace() {
                         <button
                           type="button"
                           onClick={() => void handlePollLocal(h.id, h.device.name)}
-                          className="px-2.5 py-1 rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20"
+                          className="px-2.5 py-1 rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 cursor-pointer transition"
                         >
                           {tx('ดึงค่าเดี๋ยวนี้', 'Poll Now', '立即采集', '今すぐ取得')}
                         </button>
                       )}
-                      {canEdit && h.pollMethod !== 'SELF_LOCAL' && (
-                        <>
+                      {canEdit && (
+                        <div className="relative" onMouseDown={(e) => e.stopPropagation()}>
                           <button
                             type="button"
                             onClick={() =>
-                              void handleDownloadScript(
-                                h,
-                                h.platform === 'VMWARE_ESXI'
-                                  ? 'esxi'
-                                  : h.platform === 'LINUX_VM'
-                                    ? 'linux'
-                                    : 'windows',
-                              )
+                              setOpenActionMenuId((prev) => (prev === h.id ? null : h.id))
                             }
-                            className="px-2.5 py-1 rounded-lg border border-indigo-500/30 bg-indigo-500/10 text-indigo-400 hover:bg-indigo-500/20 inline-flex items-center gap-1"
+                            aria-label="More host actions"
+                            title={tx('เมนูจัดการเครื่อง', 'Host Actions', '主机操作', 'ホスト操作')}
+                            className="px-2 py-1 rounded-lg border border-[var(--nims-border)] bg-[var(--nims-surface)] text-[var(--nims-muted)] hover:text-[var(--nims-text)] hover:bg-slate-500/10 inline-flex items-center cursor-pointer transition"
                           >
-                            <Download className="w-3.5 h-3.5" /> {tx('โหลด Script', 'Download Script', '下载脚本', 'スクリプト取得')}
+                            <MoreHorizontal className="w-4 h-4" />
                           </button>
-                          {h.platform !== 'VMWARE_ESXI' && h.platform !== 'LINUX_VM' && (
-                            <button
-                              type="button"
-                              onClick={() => void handleDownloadScript(h, 'windows-service')}
-                              className="px-2.5 py-1 rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 inline-flex items-center gap-1"
-                            >
-                              <Download className="w-3.5 h-3.5" /> {tx('ติดตั้ง Service พื้นหลัง (.bat)', 'Install Service (.bat)', '安装后台服务 (.bat)', 'サービス導入 (.bat)')}
-                            </button>
+
+                          {openActionMenuId === h.id && (
+                            <div className="absolute right-0 bottom-full mb-1.5 w-56 rounded-xl border border-[var(--nims-border)] bg-[var(--nims-surface)] shadow-2xl py-1.5 z-30 text-xs">
+                              {h.pollMethod !== 'SELF_LOCAL' && (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setOpenActionMenuId(null);
+                                      void handleDownloadScript(
+                                        h,
+                                        h.platform === 'VMWARE_ESXI'
+                                          ? 'esxi'
+                                          : h.platform === 'LINUX_VM'
+                                            ? 'linux'
+                                            : 'windows',
+                                      );
+                                    }}
+                                    className="w-full text-left px-3 py-2 hover:bg-slate-500/10 flex items-center gap-2 text-indigo-600 dark:text-indigo-400 cursor-pointer"
+                                  >
+                                    <Download className="w-3.5 h-3.5 shrink-0" />
+                                    <span>{tx('โหลด Script', 'Download Script', '下载脚本', 'スクリプト取得')}</span>
+                                  </button>
+                                  {h.platform !== 'VMWARE_ESXI' && h.platform !== 'LINUX_VM' && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setOpenActionMenuId(null);
+                                        void handleDownloadScript(h, 'windows-service');
+                                      }}
+                                      className="w-full text-left px-3 py-2 hover:bg-slate-500/10 flex items-center gap-2 text-emerald-600 dark:text-emerald-400 cursor-pointer"
+                                    >
+                                      <Download className="w-3.5 h-3.5 shrink-0" />
+                                      <span>{tx('ติดตั้ง Service พื้นหลัง (.bat)', 'Install Service (.bat)', '安装后台服务 (.bat)', 'サービス導入 (.bat)')}</span>
+                                    </button>
+                                  )}
+                                </>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setOpenActionMenuId(null);
+                                  void handleToggleMute(h);
+                                }}
+                                className="w-full text-left px-3 py-2 hover:bg-slate-500/10 flex items-center gap-2 text-[var(--nims-text)] cursor-pointer"
+                              >
+                                <Bell className="w-3.5 h-3.5 shrink-0 text-[var(--nims-muted)]" />
+                                <span>
+                                  {h.alertMuted
+                                    ? tx('เปิดการแจ้งเตือน', 'Unmute Alerts', '取消静音', '通知再開')
+                                    : tx('ปิดการแจ้งเตือน', 'Mute Alerts', '静音', '通知停止')}
+                                </span>
+                              </button>
+                              <div className="my-1 border-t border-[var(--nims-border)]" />
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setOpenActionMenuId(null);
+                                  setDeleteTargetHost(h);
+                                }}
+                                className="w-full text-left px-3 py-2 hover:bg-rose-500/10 flex items-center gap-2 text-rose-500 cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                                <span>{tx('ลบออกจาก Monitor', 'Remove Host', '移除主机', '監視から削除')}</span>
+                              </button>
+                            </div>
                           )}
-                        </>
-                      )}
-                      {canEdit && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => void handleToggleMute(h)}
-                            className="px-2.5 py-1 rounded-lg border border-[var(--nims-border)] hover:bg-white/5"
-                          >
-                            {h.alertMuted ? tx('เปิดเตือน', 'Unmute', '取消静音', '通知再開') : tx('ปิดเตือน', 'Mute', '静音', '通知停止')}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setDeleteTargetHost(h)}
-                            className="px-2 py-1 rounded-lg border border-rose-500/30 text-rose-400 hover:bg-rose-500/10 cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </>
+                        </div>
                       )}
                     </div>
                   </div>

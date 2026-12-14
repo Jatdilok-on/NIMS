@@ -105,6 +105,8 @@ describe('Server & ESXi Resource Monitor Collector & Logs API', () => {
     });
     expect(svc.fileName).toBe('install-nims-agent-service-GLPI-IT-SERVER.bat');
     expect(svc.content).toContain('schtasks /Create /TN "NIMS Server Resource Agent"');
+    expect(svc.content).toContain('ExecutionTimeLimit ([TimeSpan]::Zero)');
+    expect(svc.content).toContain('RestartCount 3');
   });
 
   it('returns paginated CPU/RAM/Disk/NIC telemetry logs, enforces IP_VIEWER block, and neutralizes CSV formulas', async () => {
