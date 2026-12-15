@@ -111,22 +111,30 @@ function RealisticEquipmentSvg({
     <defs>
       <linearGradient id={`${uid}-metal`} x1="0" y1="0" x2="0" y2="1">
         <stop offset="0%" stopColor="#334155" />
+        <stop offset="50%" stopColor="#1e293b" />
         <stop offset="100%" stopColor="#0f172a" />
       </linearGradient>
       <linearGradient id={`${uid}-amber`} x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0%" stopColor="#fbbf24" />
+        <stop offset="0%" stopColor="#fcd34d" />
         <stop offset="100%" stopColor="#d97706" />
       </linearGradient>
       <linearGradient id={`${uid}-wood`} x1="0" y1="0" x2="0" y2="1">
         <stop offset="0%" stopColor="#d97706" />
-        <stop offset="100%" stopColor="#92400e" />
+        <stop offset="100%" stopColor="#78350f" />
       </linearGradient>
       <linearGradient id={`${uid}-ap-white`} x1="0" y1="0" x2="0" y2="1">
         <stop offset="0%" stopColor="#ffffff" />
-        <stop offset="100%" stopColor="#dbeafe" />
+        <stop offset="100%" stopColor="#bae6fd" />
       </linearGradient>
-      <filter id={`${uid}-shadow`} x="-10%" y="-10%" width="125%" height="130%">
-        <feDropShadow dx="0" dy="3" stdDeviation="3" floodColor="#0f172a" floodOpacity="0.16" />
+      <filter id={`${uid}-shadow`} x="-12%" y="-12%" width="130%" height="135%">
+        <feDropShadow dx="0" dy="4" stdDeviation="4" floodColor="#020617" floodOpacity="0.32" />
+      </filter>
+      <filter id={`${uid}-glow`} x="-35%" y="-35%" width="170%" height="170%">
+        <feGaussianBlur stdDeviation="2.5" result="blur" />
+        <feMerge>
+          <feMergeNode in="blur" />
+          <feMergeNode in="SourceGraphic" />
+        </feMerge>
       </filter>
     </defs>
   );
@@ -399,12 +407,16 @@ function RealisticEquipmentSvg({
                 const r = 8 + phase * 8;
                 const opacity = Math.sin(phase * Math.PI) * 0.95;
                 return (
-                  <g key={`pulse-${i}`} transform={`translate(${wx}, ${wy}) rotate(${angleDeg})`}>
+                  <g
+                    key={`pulse-${i}`}
+                    transform={`translate(${wx}, ${wy}) rotate(${angleDeg})`}
+                    filter={`url(#${uid}-glow)`}
+                  >
                     <path
                       d={`M 0 ${-r * 0.58} A ${r} ${r} 0 0 1 0 ${r * 0.58}`}
                       fill="none"
-                      stroke={color}
-                      strokeWidth="2.4"
+                      stroke={i % 2 === 0 ? color : '#a78bfa'}
+                      strokeWidth="2.5"
                       strokeLinecap="round"
                       strokeOpacity={opacity}
                     />

@@ -127,7 +127,7 @@ export function Runbook3DScene({
       color: string,
       width: number,
       height: number,
-      stroke = 'rgba(15,23,42,0.45)',
+      stroke = 'rgba(255,255,255,0.10)',
     ) => {
       const hx = size.x / 2;
       const hy = size.y / 2;
@@ -144,12 +144,12 @@ export function Runbook3DScene({
       ];
       const pv = verts.map((v) => project(v, width, height));
       const quads: Array<{ idx: [number, number, number, number]; shade: number }> = [
-        { idx: [3, 2, 6, 7], shade: 1.18 }, // Top
-        { idx: [0, 1, 5, 4], shade: 0.52 }, // Bottom
-        { idx: [4, 5, 6, 7], shade: 0.96 }, // Front (+Z)
-        { idx: [1, 0, 3, 2], shade: 0.7 }, // Back (-Z)
-        { idx: [5, 1, 2, 6], shade: 0.84 }, // Right (+X)
-        { idx: [0, 4, 7, 3], shade: 0.76 }, // Left (-X)
+        { idx: [3, 2, 6, 7], shade: 1.24 }, // Top (brightest specular catch)
+        { idx: [0, 1, 5, 4], shade: 0.45 }, // Bottom
+        { idx: [4, 5, 6, 7], shade: 1.0 },  // Front (+Z)
+        { idx: [1, 0, 3, 2], shade: 0.62 }, // Back (-Z)
+        { idx: [5, 1, 2, 6], shade: 0.82 }, // Right (+X)
+        { idx: [0, 4, 7, 3], shade: 0.72 }, // Left (-X)
       ];
 
       for (const q of quads) {
@@ -178,19 +178,25 @@ export function Runbook3DScene({
       height: number,
       floorY = -39.5,
     ) => {
-      const hw = w / 2;
-      const hd = d / 2;
-      const pts = [
-        project({ x: x - hw, y: floorY, z: z - hd }, width, height),
-        project({ x: x + hw, y: floorY, z: z - hd }, width, height),
-        project({ x: x + hw, y: floorY, z: z + hd }, width, height),
-        project({ x: x - hw, y: floorY, z: z + hd }, width, height),
-      ];
-      faces.push({
-        pts,
-        depth: (pts[0].depth + pts[1].depth + pts[2].depth + pts[3].depth) / 4 + 4,
-        fill: 'rgba(2, 6, 23, 0.42)',
-      });
+      // Soft outer penumbra + crisp inner umbra
+      for (const layer of [
+        { pad: 8, alpha: 0.22, depthBias: 5 },
+        { pad: 1, alpha: 0.44, depthBias: 4 },
+      ]) {
+        const hw = (w + layer.pad) / 2;
+        const hd = (d + layer.pad) / 2;
+        const pts = [
+          project({ x: x - hw, y: floorY, z: z - hd }, width, height),
+          project({ x: x + hw, y: floorY, z: z - hd }, width, height),
+          project({ x: x + hw, y: floorY, z: z + hd }, width, height),
+          project({ x: x - hw, y: floorY, z: z + hd }, width, height),
+        ];
+        faces.push({
+          pts,
+          depth: (pts[0].depth + pts[1].depth + pts[2].depth + pts[3].depth) / 4 + layer.depthBias,
+          fill: `rgba(2, 6, 23, ${layer.alpha})`,
+        });
+      }
     };
 
     // Industrial Cabinet (PLC / Switch) with HMI screen, LEDs, vents
@@ -311,26 +317,30 @@ export function Runbook3DScene({
       const pulse = 0.5 + 0.5 * Math.sin(t * 6);
       if (isFail) {
         ctx.save();
+        ctx.shadowColor = '#ef4444';
+        ctx.shadowBlur = 14;
         ctx.beginPath();
-        ctx.arc(p.x, p.y, 9 + pulse * 11, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(239, 68, 68, ${0.4 * (1 - pulse)})`;
+        ctx.arc(p.x, p.y, 9 + pulse * 12, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(239, 68, 68, ${0.42 * (1 - pulse)})`;
         ctx.fill();
         ctx.beginPath();
         ctx.arc(p.x, p.y, 5.5, 0, Math.PI * 2);
         ctx.fillStyle = '#ef4444';
         ctx.fill();
         ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 1.5;
+        ctx.lineWidth = 1.6;
         ctx.stroke();
         ctx.restore();
       } else {
         ctx.save();
+        ctx.shadowColor = '#10b981';
+        ctx.shadowBlur = 10;
         ctx.beginPath();
-        ctx.arc(p.x, p.y, 4.5, 0, Math.PI * 2);
+        ctx.arc(p.x, p.y, 4.8, 0, Math.PI * 2);
         ctx.fillStyle = '#10b981';
         ctx.fill();
         ctx.strokeStyle = '#ecfdf5';
-        ctx.lineWidth = 1.2;
+        ctx.lineWidth = 1.4;
         ctx.stroke();
         ctx.restore();
       }
@@ -366,18 +376,20 @@ export function Runbook3DScene({
         ctx.setLineDash([]);
 
         if (ok) {
+          ctx.shadowColor = '#38bdf8';
+          ctx.shadowBlur = 10;
           // Animated Wi-Fi curved signal arcs traveling along beam from AP -> Device
           const waveCount = 4;
           for (let w = 0; w < waveCount; w++) {
             const phase = ((t * 0.65 + w / waveCount) % 1);
             const cx = pFrom.x + dx * phase;
             const cy = pFrom.y + dy * phase;
-            const radius = 9 + phase * 11;
+            const radius = 9 + phase * 12;
             const alpha = Math.sin(phase * Math.PI) * 0.95;
             ctx.beginPath();
             ctx.arc(cx, cy, radius, angle - 0.68, angle + 0.68);
-            ctx.strokeStyle = `rgba(56, 189, 248, ${alpha.toFixed(2)})`;
-            ctx.lineWidth = 2.4;
+            ctx.strokeStyle = w % 2 === 0 ? `rgba(56, 189, 248, ${alpha.toFixed(2)})` : `rgba(167, 139, 250, ${alpha.toFixed(2)})`;
+            ctx.lineWidth = 2.6;
             ctx.lineCap = 'round';
             ctx.stroke();
           }
@@ -386,11 +398,12 @@ export function Runbook3DScene({
           for (let ring = 1; ring <= 3; ring++) {
             ctx.beginPath();
             ctx.arc(pFrom.x, pFrom.y, 5 + ring * 5, angle - 0.58, angle + 0.58);
-            ctx.strokeStyle = `rgba(125, 211, 252, ${0.85 - ring * 0.2})`;
-            ctx.lineWidth = 1.8;
+            ctx.strokeStyle = `rgba(125, 211, 252, ${0.88 - ring * 0.2})`;
+            ctx.lineWidth = 2;
             ctx.lineCap = 'round';
             ctx.stroke();
           }
+          ctx.shadowBlur = 0;
         } else {
           // Broken red Wi-Fi arcs + X badge
           for (let ring = 1; ring <= 2; ring++) {
@@ -435,11 +448,20 @@ export function Runbook3DScene({
         if (i === 0) ctx.moveTo(pt.x, pt.y);
         else ctx.lineTo(pt.x, pt.y);
       }
-      ctx.strokeStyle = ok ? '#10b981' : '#ef4444';
+      // Soft outer neon aura under wired cable
+      ctx.strokeStyle = ok ? 'rgba(16, 185, 129, 0.22)' : 'rgba(239, 68, 68, 0.20)';
+      ctx.lineWidth = 6.5;
+      if (!ok) ctx.setLineDash([6, 5]);
+      ctx.stroke();
+
+      ctx.shadowColor = ok ? '#10b981' : '#ef4444';
+      ctx.shadowBlur = 8;
+      ctx.strokeStyle = ok ? '#34d399' : '#ef4444';
       ctx.lineWidth = ok ? 2.6 : 2.2;
       if (!ok) ctx.setLineDash([6, 5]);
       ctx.stroke();
       ctx.setLineDash([]);
+      ctx.shadowBlur = 0;
 
       if (ok) {
         const u = (t * 0.55) % 1;
@@ -452,13 +474,16 @@ export function Runbook3DScene({
           width,
           height,
         );
+        ctx.shadowColor = '#6ee7b7';
+        ctx.shadowBlur = 12;
         ctx.beginPath();
-        ctx.arc(pkt.x, pkt.y, 4.8, 0, Math.PI * 2);
+        ctx.arc(pkt.x, pkt.y, 5, 0, Math.PI * 2);
         ctx.fillStyle = '#6ee7b7';
         ctx.fill();
         ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 1.3;
+        ctx.lineWidth = 1.5;
         ctx.stroke();
+        ctx.shadowBlur = 0;
       } else {
         const mid = project(
           {
@@ -491,7 +516,7 @@ export function Runbook3DScene({
       const dpr = window.devicePixelRatio || 1;
       const rect = canvas.getBoundingClientRect();
       const width = Math.max(320, Math.round(rect.width));
-      const height = 320;
+      const height = Math.max(360, Math.round(rect.height));
       if (canvas.width !== width * dpr || canvas.height !== height * dpr) {
         canvas.width = width * dpr;
         canvas.height = height * dpr;
@@ -500,20 +525,27 @@ export function Runbook3DScene({
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, width, height);
 
-      // Clean NOC dark-slate backdrop
+      // Clean NOC dark-slate backdrop + radial studio spotlight
       const bg = ctx.createLinearGradient(0, 0, 0, height);
-      bg.addColorStop(0, '#0b1120');
-      bg.addColorStop(1, '#1e293b');
+      bg.addColorStop(0, '#060b16');
+      bg.addColorStop(0.55, '#0f172a');
+      bg.addColorStop(1, '#172554');
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, width, height);
 
-      // 3D Floor Plane & Grid
+      const spot = ctx.createRadialGradient(width / 2, height * 0.52, 20, width / 2, height * 0.52, width * 0.55);
+      spot.addColorStop(0, 'rgba(56, 189, 248, 0.12)');
+      spot.addColorStop(1, 'rgba(15, 23, 42, 0)');
+      ctx.fillStyle = spot;
+      ctx.fillRect(0, 0, width, height);
+
+      // 3D Floor Plane & Dual-Tone Isometric Grid
       ctx.save();
-      ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
       ctx.lineWidth = 1;
       for (let g = -270; g <= 270; g += 45) {
         const a = project({ x: g, y: -40, z: -120 }, width, height);
         const b = project({ x: g, y: -40, z: 120 }, width, height);
+        ctx.strokeStyle = g === 0 ? 'rgba(56, 189, 248, 0.22)' : 'rgba(148, 163, 184, 0.11)';
         ctx.beginPath();
         ctx.moveTo(a.x, a.y);
         ctx.lineTo(b.x, b.y);
@@ -522,6 +554,7 @@ export function Runbook3DScene({
       for (let gz = -120; gz <= 120; gz += 40) {
         const a = project({ x: -270, y: -40, z: gz }, width, height);
         const b = project({ x: 270, y: -40, z: gz }, width, height);
+        ctx.strokeStyle = gz === 0 ? 'rgba(56, 189, 248, 0.22)' : 'rgba(148, 163, 184, 0.11)';
         ctx.beginPath();
         ctx.moveTo(a.x, a.y);
         ctx.lineTo(b.x, b.y);
@@ -844,15 +877,20 @@ export function Runbook3DScene({
         ctx.save();
         ctx.font = 'bold 10px ui-monospace, SFMono-Regular, Menlo, monospace';
         const textW = ctx.measureText(tg.text).width;
-        const padX = 6;
+        const padX = 7;
         const boxW = textW + padX * 2;
-        const boxH = 18;
+        const boxH = 20;
+        ctx.shadowColor = 'rgba(2, 6, 23, 0.58)';
+        ctx.shadowBlur = 8;
+        ctx.shadowOffsetY = 2;
         ctx.fillStyle = tg.bg;
-        ctx.strokeStyle = tg.border || 'rgba(255,255,255,0.22)';
-        ctx.lineWidth = 1;
+        ctx.strokeStyle = tg.border || 'rgba(148, 163, 184, 0.35)';
+        ctx.lineWidth = 1.1;
         ctx.beginPath();
-        ctx.roundRect(pt.x - boxW / 2, pt.y - boxH / 2, boxW, boxH, 5);
+        ctx.roundRect(pt.x - boxW / 2, pt.y - boxH / 2, boxW, boxH, 6);
         ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
         ctx.stroke();
         ctx.fillStyle = tg.fg;
         ctx.textAlign = 'center';
@@ -895,7 +933,7 @@ export function Runbook3DScene({
         onPointerCancel={() => {
           dragRef.current.active = false;
         }}
-        className="w-full h-[320px] block cursor-grab active:cursor-grabbing touch-none"
+        className="w-full h-[400px] sm:h-[460px] block cursor-grab active:cursor-grabbing touch-none"
       />
 
       <div className="absolute top-2.5 left-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900/80 border border-slate-700/70 text-[10px] font-medium text-slate-200 pointer-events-none backdrop-blur-sm">
