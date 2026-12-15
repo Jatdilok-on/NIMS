@@ -293,7 +293,7 @@ export function TroubleshootingRunbook() {
     setPreviewDiagram(null);
     setSelectedDeviceId('');
     const fetchDevices = () => {
-      apiFetch<{ devices: Device[] }>(`/devices?siteId=${encodeURIComponent(siteId)}`)
+      apiFetch<{ devices: Device[] }>(`/devices?siteId=${encodeURIComponent(siteId)}&pageSize=all`)
         .then((res) => {
           if (!cancelled) setSiteDevices(res.devices || []);
         })
@@ -848,7 +848,25 @@ export function TroubleshootingRunbook() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="text-xs font-bold flex items-center gap-1.5 text-slate-700 dark:text-slate-200">
                   <Network className="h-3.5 w-3.5 text-emerald-600" />
-                  {t('runbook.liveLookupTitle')}
+                  <span>{t('runbook.liveLookupTitle')}</span>
+                  {siteId && (() => {
+                    const withIp = siteDevices.filter((d) => Boolean(d.managementIp));
+                    const q = lookupSearch.trim().toLowerCase();
+                    const shown = q
+                      ? withIp.filter((d) =>
+                          `${d.name} ${d.managementIp} ${d.category} ${d.location || ''}`
+                            .toLowerCase()
+                            .includes(q),
+                        ).length
+                      : withIp.length;
+                    return (
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-300 text-[11px] font-semibold font-mono">
+                        {q
+                          ? `${shown} / ${withIp.length} ${isTh ? 'เครื่อง' : 'devices'}`
+                          : `${withIp.length} ${isTh ? 'เครื่อง' : 'devices'}`}
+                      </span>
+                    );
+                  })()}
                 </div>
                 <div className="flex flex-wrap items-center gap-2 text-xs w-full sm:w-auto">
                   <SearchableSelect
@@ -891,7 +909,6 @@ export function TroubleshootingRunbook() {
                         .toLowerCase()
                         .includes(q);
                     })
-                    .slice(0, 20)
                     .map((d) => {
                       const live = isDeviceAgentLive(d);
                       return (
