@@ -578,6 +578,7 @@ router.put('/bulk', async (req, res, next) => {
       deviceIds: z.array(z.string().min(1)).min(1),
       category: z.nativeEnum(DeviceCategory).optional(),
       status: z.nativeEnum(DeviceStatus).optional(),
+      vlan: z.string().max(40).optional().nullable(),
     });
     const body = bulkSchema.parse(req.body);
 
@@ -601,11 +602,14 @@ router.put('/bulk', async (req, res, next) => {
       nextDeviceTypeId = dt.id;
     }
 
+    const nextVlan = body.vlan !== undefined ? (body.vlan?.trim() || null) : undefined;
+
     const result = await prisma.device.updateMany({
       where: { id: { in: authorizedIds } },
       data: {
         ...(body.category ? { category: body.category, deviceTypeId: nextDeviceTypeId } : {}),
         ...(body.status ? { status: body.status } : {}),
+        ...(nextVlan !== undefined ? { vlan: nextVlan } : {}),
       },
     });
 
@@ -615,7 +619,7 @@ router.put('/bulk', async (req, res, next) => {
       username: req.user!.username,
       action: 'BULK_EDIT_DEVICES',
       module: 'INVENTORY',
-      details: { count: result.count, category: body.category, status: body.status },
+      details: { count: result.count, category: body.category, status: body.status, vlan: nextVlan },
     });
 
     res.json({ updatedCount: result.count });

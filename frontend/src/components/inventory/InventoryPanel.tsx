@@ -153,6 +153,7 @@ export function InventoryPanel({
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkCategory, setBulkCategory] = useState<DeviceCategory>('SWITCH');
   const [bulkStatus, setBulkStatus] = useState<DeviceStatus>('ONLINE');
+  const [bulkVlan, setBulkVlan] = useState('');
   const [applyingBulk, setApplyingBulk] = useState(false);
 
   useEffect(() => {
@@ -277,7 +278,11 @@ export function InventoryPanel({
     }
   };
 
-  const handleBulkUpdate = async (patch: { category?: DeviceCategory; status?: DeviceStatus }) => {
+  const handleBulkUpdate = async (patch: {
+    category?: DeviceCategory;
+    status?: DeviceStatus;
+    vlan?: string | null;
+  }) => {
     if (selectedIds.length === 0) return;
     setApplyingBulk(true);
     try {
@@ -591,6 +596,26 @@ export function InventoryPanel({
                 className="px-2.5 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-semibold cursor-pointer disabled:opacity-50"
               >
                 Set Status
+              </button>
+            </div>
+
+            <div className="inline-flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1">
+              <input
+                type="text"
+                value={bulkVlan}
+                onChange={(e) => setBulkVlan(e.target.value)}
+                placeholder="VLAN (e.g. 112)"
+                title="ใส่ VLAN หรือเว้นว่างเพื่อล้างค่า"
+                maxLength={40}
+                className="w-28 h-7 px-1.5 bg-transparent text-xs font-mono focus:outline-none"
+              />
+              <button
+                type="button"
+                disabled={applyingBulk}
+                onClick={() => handleBulkUpdate({ vlan: bulkVlan.trim() || null })}
+                className="px-2.5 py-0.5 rounded bg-violet-600 hover:bg-violet-700 text-white font-semibold cursor-pointer disabled:opacity-50"
+              >
+                Set VLAN
               </button>
             </div>
 
