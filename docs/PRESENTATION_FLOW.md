@@ -169,9 +169,12 @@ flowchart LR
 2. **NAS Backup Security Monitor (`/nas-monitor`):**
    - ทำงานแบบ **100% Offline & Read-Only** (ห้ามใช้ `root`/`admin`) ตรวจงาน Backup บน SMB/UNC Share, ความจุ Storage, RAID/SMART, SHA-256 Integrity และออกรายงาน PDF/CSV/Excel
 3. **IT Service Device Check Runbook (`/runbook`):**
-   - คู่มือไล่เช็กปัญหา 4 ขั้นตอนแบบภาพเคลื่อนไหวสำหรับทีมหน้างาน (SRM, AMR, SHU, RGV, PLC, AP, Bridge) พร้อมดึง IP จริงใน Site และสร้าง Ticket ส่งต่อทีม Network ใน 1 คลิก
-4. **Searchable Dropdown & Filter ทั้งระบบ (`SearchableSelect`):**
-   - ช่องเลือก Site, อุปกรณ์, Role และตัวกรองทุกหน้าสามารถพิมพ์ค้นหาได้ทันที พร้อมแสดงจำนวนรายการที่พบ
+   - คู่มือไล่เช็กปัญหาแบบ **1 ขั้นตอน 6 จุดหลัก ASRS** (`WMS → WCS → Switch / Main PLC → AP → Edge AP → Edge PLC`) ซิงก์ 2 ทางกับ **ภาพจำลอง 3D Canvas (Isometric + Neon Glow)** และ **2D SVG** (SRM, AMR, SHU, RGV, PLC Main)
+   - ดึง **IP จริงทุกเครื่องใน Site** พร้อมตัวเลขรวม, ปุ่มคัดลอกคำสั่ง Ping และกางดู **ผังเครือข่าย (Diagrams)** แบบ Inline ในหน้าเดียว (รองรับ `Web Editor` Read-Only, `PDF`, `VSDX`, `DRAWIO`, รูปภาพ)
+4. **Searchable Dropdown, Bulk VLAN Edit & Notification Center:**
+   - ช่องเลือก Site/อุปกรณ์/Role ค้นหาได้ทันที (`SearchableSelect`), แก้ไข **Type / Status / VLAN** หลายรายการพร้อมกันในหน้าคลังอุปกรณ์, ค้นหาครอบคลุม Server/NAS, และกระดิ่งแจ้งเตือนรวมตามสิทธิ์ RBAC
+5. **Hybrid External Auth (Data Center Login + Local Fallback):**
+   - รองรับเชื่อมต่อ Login API ภายนอก (`EXTERNAL_AUTH_URL`) โดยสร้าง User ใหม่เป็น **`IP_VIEWER`** และแจกสิทธิ์อ่านทุก Site อัตโนมัติ (รวม Site ที่ Admin สร้างเพิ่มทีหลัง) ขณะที่บัญชี Local ยังใช้ได้ตามปกติ
 
 ---
 
@@ -278,6 +281,7 @@ flowchart LR
   - **แจ้งเตือนอัตโนมัติหลายช่องทาง:** **Telegram Bot**, **Discord Webhook**, **LINE Messaging API** และ **Email (SMTP)** พร้อม Anti-Spam Cooldown
   - **การตรวจวัดทรัพยากร Server / ESXi / VM แบบ Real-time:** เก็บค่า CPU, RAM, Disk, NIC จาก Windows / Linux / VMware ESXi พร้อมกราฟ LIVE และ Export CSV
   - **ระบบตรวจสอบ Backup NAS (Read-Only):** ตรวจงาน Backup, Storage Health, SHA-256 และออกรายงาน PDF / Excel / CSV
+  - **คู่มือหน้างาน 1 ขั้นตอน 6 จุด (3D/2D + Inline Diagram), Bulk Edit VLAN & Hybrid External Login (`IP_VIEWER` ทุก Site):** ครบพร้อมใช้งานจริงบน Production
 - **แผนพัฒนาต่อยอดในอนาคต (Next Roadmap):**
   - **รายงานความพร้อมใช้งาน (Uptime & SLA Reports):** สรุปสถิติ % Uptime, ค่า Latency เฉลี่ย และประวัติ Down-time รายเดือนแยกตาม Site แบบอัตโนมัติ
   - **ขยายการตรวจวัด SNMP เชิงลึก:** อ่าน Traffic Interface, อุณหภูมิ และสถานะ Port ของ Switch/Firewall เพิ่มเติมจาก ICMP Ping

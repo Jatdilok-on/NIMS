@@ -74,6 +74,15 @@ An on-premise web application for centralized multi-site network infrastructure 
   - Portable `.zip` backups supporting **Full Backup (MongoDB + Storage Files)** or **Database Only** with optional **notes** and a SHA-256 manifest, for both manual and scheduled jobs (daily/weekly/monthly).
   - Supports **manual backup deletion**, **configurable retention policies (`backupRetentionCount` / `auditRetentionDays`) + one-click Prune**, and live **MongoDB Replica Set (`rs0`)**, storage usage, and **disk free space** telemetry.
 
+- **1-Step Field Troubleshooting Runbook (`/runbook`)**
+  - Streamlined **ASRS 6-Point Check** (`WMS → WCS → Switch / Main PLC → AP → Edge AP → Edge PLC`) with 2-way interactive sync to **Flow Diagrams** and upgraded **3D Isometric Canvas / 2D SVG** simulations (3 APs, animated Wi-Fi waves, soft shadows & neon glow).
+  - Fetches **all Site Device IPs** with live device count badge, 1-click Ping copy, and **inline Site Diagram preview** (`Web Editor` read-only, `PDF`, `VSDX`, `DRAWIO`, and images) without leaving the Runbook.
+
+- **Bulk Inventory Editing, Notification Center & Hybrid External Login**
+  - **Bulk Inventory Actions:** Multi-select devices to bulk-update **Type**, **Status**, **VLAN** (set or clear), or bulk-delete, plus global search across Server Monitor hosts and NAS Backup jobs.
+  - **RBAC Notification Bell:** Unified top-bar alert center scoped to each user's site/module permissions, paired with Thai Buddhist-era (`HH:mm:ss DD-MM-YYYY`) timestamps.
+  - **Hybrid External Auth (`EXTERNAL_AUTH_URL`):** Optional delegated login against an external portal (e.g. Data Center `POST /Account/Login`) with automatic local fallback and auto-provisioning as **`IP_VIEWER`** across all existing and newly created Sites.
+
 ---
 
 ## Project Structure

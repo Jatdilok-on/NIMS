@@ -166,9 +166,12 @@ flowchart LR
 2. **NAS Backup Security Monitor (`/nas-monitor`):**
    - **100% Offline & Read-Only** (`root`/`admin` blocked) monitoring of SMB/UNC backup jobs, Storage/RAID/SMART health, SHA-256 integrity, and offline PDF/CSV/Excel reports.
 3. **IT Service Device Check Runbook (`/runbook`):**
-   - Interactive 4-stage animated troubleshooting SOP (SRM, AMR, SHU, RGV, PLC, AP, Bridge) with live site IP lookup and 1-click escalation ticket builder.
-4. **System-Wide Searchable Dropdowns (`SearchableSelect`):**
-   - All site pickers, device selectors, role/status filters, and modal dropdowns across NIMS support instant live keyword search and match counters.
+   - Streamlined **1-step 6-point ASRS troubleshooting SOP** (`WMS → WCS → Switch / Main PLC → AP → Edge AP → Edge PLC`) with 2-way sync to upgraded **3D Isometric Canvas (Neon Glow)** and **2D SVG** simulations (SRM, AMR, SHU, RGV, PLC Main).
+   - Fetches **all live Site IPs** with match counter, 1-click Ping copy, and **inline Site Diagram quick-preview** (`Web Editor` read-only, `PDF`, `VSDX`, `DRAWIO`, images).
+4. **System-Wide Searchable Dropdowns, Bulk VLAN Edit & Notification Bell:**
+   - Instant `SearchableSelect` filters, multi-select bulk **Type / Status / VLAN** editing in Inventory, global search across Server/NAS monitors, and an RBAC-scoped top-bar Notification Bell.
+5. **Hybrid External Auth (Data Center Login + Local Fallback):**
+   - Optional `EXTERNAL_AUTH_URL` delegated login with automatic local fallback, auto-provisioning new users as **`IP_VIEWER`** across all existing and newly created Sites.
 
 ---
 
@@ -225,7 +228,7 @@ Built-in `.zip` Backup & Restore (`/settings`, `SUPER_ADMIN` only) with `databas
 
 ## 10. Implemented Highlights & Future Roadmap
 
-- **Implemented ✅:** Multi-channel alerting (**Telegram / Discord / LINE / Email SMTP**), real-time **Server / ESXi / VM Resource Monitor** (Windows Build/KB + Linux + ESXi), **Read-Only NAS Backup Monitor**, and **IT Service Runbook**.
+- **Implemented ✅:** Multi-channel alerting (**Telegram / Discord / LINE / Email SMTP**), real-time **Server / ESXi / VM Resource Monitor** (Windows Build/KB + Linux + ESXi + 72h Task Scheduler unlock), **Read-Only NAS Backup Monitor**, **1-Step 6-Point 3D/2D IT Runbook + Inline Diagram Preview**, **Bulk Inventory VLAN Edit**, **RBAC Notification Bell**, and **Hybrid External Login (`IP_VIEWER` All Sites)**.
 - **Next Roadmap:** Automated monthly **Uptime & SLA PDF Reports** and extended **Switch/Firewall SNMP interface traffic** polling.
 
 ---

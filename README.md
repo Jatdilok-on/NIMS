@@ -74,6 +74,15 @@
   - สร้างไฟล์สำรองแบบ ZIP (เลือกได้ทั้ง **Full Backup: MongoDB + Storage Files** หรือ **Database Only** พร้อมระบุ **Notes**) และมี SHA-256 Manifest ทั้งแบบกดสำรองเองและตั้งเวลาอัตโนมัติ (รายวัน/รายสัปดาห์/รายเดือน)
   - รองรับ **ลบ Backup ย้อนหลังรายไฟล์**, **ตั้ง Retention Policy (`backupRetentionCount` / `auditRetentionDays`) + กด Prune เคลียร์อัตโนมัติ**, และแสดงสถานะ **MongoDB Replica Set (`rs0`)**, พื้นที่ใช้งานจริง และพื้นที่ว่างดิสก์ (`Disk Free Space`) แบบเรียลไทม์
 
+- **คู่มือเช็กอุปกรณ์หน้างาน 1 ขั้นตอน (IT Service Runbook `/runbook`)**
+  - ปรับเป็น **6 จุดหลัก ASRS** (`WMS → WCS → Switch / Main PLC → AP → Edge AP → Edge PLC`) พร้อมคลิกซิงก์ 2 ทางกับ **ผังลำดับการเช็ก** และ **ภาพจำลอง 3D Canvas / 2D SVG** (แสดง AP 3 ตัว + คลื่น Wi-Fi + แสงเงา Isometric Neon Glow)
+  - ดึง **IP จริงทุกเครื่องใน Site** พร้อมตัวเลขรวม, ปุ่มคัดลอกคำสั่ง Ping และกางดู **ผังเครือข่าย (Diagrams)** แบบ Inline ได้ทันที (รองรับทั้ง `Web Editor` Read-Only, `PDF`, `VSDX`, `DRAWIO`, และรูปภาพ)
+
+- **การจัดการคลังอุปกรณ์แบบกลุ่ม, แจ้งเตือน & Hybrid Login**
+  - **Bulk Edit Inventory:** ติ๊กเลือกหลายอุปกรณ์เพื่อแก้ **Type**, **Status**, **VLAN** (กำหนดหรือล้างค่า) และลบพร้อมกันได้ในคลิกเดียว พร้อมแถบค้นหารวมทั่วระบบ (รวม Server Monitor & NAS Monitor)
+  - **กระดิ่งแจ้งเตือน (Notification Center):** รวมแจ้งเตือนทั้งหมดข้างปุ่มเปลี่ยนภาษาตามสิทธิ์ RBAC ของผู้ใช้ พร้อมเวลาไทย/พ.ศ. (`HH:mm:ss DD-MM-YYYY`)
+  - **Hybrid Data Center Login (`EXTERNAL_AUTH_URL`):** รองรับล็อกอินด้วยบัญชี Data Center (เช่น `POST /Account/Login`) พร้อมสร้าง User ใหม่เป็น **`IP_VIEWER`** ให้เห็นทุก Site อัตโนมัติ (รวม Site ใหม่ที่ Admin สร้างเพิ่มภายหลัง) และยังคงใช้บัญชี Local สำรองได้ตามปกติ
+
 ---
 
 ## โครงสร้างโปรเจกต์
