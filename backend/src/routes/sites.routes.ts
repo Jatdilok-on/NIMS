@@ -3,7 +3,7 @@ import multer from 'multer';
 import { z } from 'zod';
 import { RoleCode } from '@prisma/client';
 import { prisma } from '../lib/prisma';
-import { authenticate } from '../middleware/auth';
+import { authenticate, invalidateSessionCacheForUser } from '../middleware/auth';
 import { hasSitePermission, requireRoles, requireSitePermission } from '../middleware/rbac';
 import {
   buildSitesCsv,
@@ -689,6 +689,39 @@ router.post('/', requireRoles(RoleCode.SUPER_ADMIN), async (req, res, next) => {
         storageQuotaMb: body.storageQuotaMb ?? 10240,
       },
     });
+
+    // Auto-grant read-only visibility of newly created sites to active IP_VIEWER users
+    const ipViewers = await prisma.user.findMany({
+      where: { isActive: true, role: { code: RoleCode.IP_VIEWER } },
+      select: { id: true },
+    });
+    if (ipViewers.length > 0) {
+      await prisma.userSitePermission.createMany({
+        data: ipViewers.map((u) => ({
+          userId: u.id,
+          siteId: site.id,
+          canViewInventory: true,
+          canEditInventory: false,
+          canViewDiagram: true,
+          canEditDiagram: false,
+          canViewIpam: true,
+          canEditIpam: false,
+          canViewDocuments: true,
+          canEditDocuments: false,
+          canDeleteDocuments: false,
+          canViewCredentials: false,
+          canEditCredentials: false,
+          canViewMaintenance: true,
+          canEditMaintenance: false,
+          canViewNasMonitor: false,
+          canViewServerMonitor: false,
+          canManageSite: false,
+        })),
+      });
+      for (const u of ipViewers) {
+        invalidateSessionCacheForUser(u.id);
+      }
+    }
 
     await recordAuditLog({
       req,

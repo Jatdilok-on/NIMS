@@ -35,4 +35,10 @@ export const env = {
     process.env.BACKUP_ROOT || path.join(process.cwd(), 'data', 'backups'),
   ),
   maxUploadSizeMb: parseInt(process.env.MAX_UPLOAD_SIZE_MB || '100', 10),
+  externalAuthUrl: (process.env.EXTERNAL_AUTH_URL || '').trim(),
+  externalAuthDefaultRole: (process.env.EXTERNAL_AUTH_DEFAULT_ROLE || 'IP_VIEWER').trim(),
+  externalAuthTimeoutMs: Math.max(
+    1000,
+    parseInt(process.env.EXTERNAL_AUTH_TIMEOUT_MS || '6000', 10) || 6000,
+  ),
 };

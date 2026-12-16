@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import jwt from 'jsonwebtoken';
 import { z } from 'zod';
-import { AuditResult } from '@prisma/client';
+import { AuditResult, RoleCode } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import {
   generateRandomToken,
@@ -9,6 +9,7 @@ import {
   hashToken,
   verifyPassword,
 } from '../lib/crypto';
+import { authenticateWithExternalApi } from '../lib/externalAuth';
 import { env } from '../config/env';
 import {
   authenticate,
@@ -39,13 +40,14 @@ const changePasswordSchema = z.object({
 router.post('/login', loginRateLimiter, async (req, res, next) => {
   try {
     const { username, password } = loginSchema.parse(req.body);
-    (req as typeof req & { apiActorName?: string }).apiActorName = username.trim().slice(0, 60);
+    const trimmedInput = username.trim();
+    (req as typeof req & { apiActorName?: string }).apiActorName = trimmedInput.slice(0, 60);
 
-    const user = await prisma.user.findFirst({
+    let user = await prisma.user.findFirst({
       where: {
         OR: [
-          { username: username.trim() },
-          { email: username.trim().toLowerCase() },
+          { username: trimmedInput },
+          { email: trimmedInput.toLowerCase() },
         ],
       },
       include: {
@@ -54,30 +56,142 @@ router.post('/login', loginRateLimiter, async (req, res, next) => {
       },
     });
 
-    if (!user || !user.isActive) {
-      await recordAuditLog({
-        req,
-        username: username.trim(),
-        action: 'USER_LOGIN',
-        module: 'AUTH',
-        result: AuditResult.FAILURE,
-        details: { reason: 'Invalid credentials or inactive account' },
-      });
-      res.status(401).json({ error: 'Invalid username or password' });
-      return;
+    let authSource: 'LOCAL' | 'EXTERNAL_API' = 'LOCAL';
+
+    if (env.externalAuthUrl) {
+      const ext = await authenticateWithExternalApi(trimmedInput, password);
+      if (ext.status === 'SUCCESS') {
+        authSource = 'EXTERNAL_API';
+
+        if (!user && ext.username !== trimmedInput) {
+          user = await prisma.user.findFirst({
+            where: { username: ext.username },
+            include: { role: true, sitePermissions: true },
+          });
+        }
+
+        if (user) {
+          if (!user.isActive) {
+            await recordAuditLog({
+              req,
+              userId: user.id,
+              username: user.username,
+              action: 'USER_LOGIN',
+              module: 'AUTH',
+              result: AuditResult.FAILURE,
+              details: { reason: 'Inactive account', authSource },
+            });
+            res.status(401).json({ error: 'Invalid username or password' });
+            return;
+          }
+
+          // Sync display name from external system without overriding NIMS role/site permissions
+          if (ext.fullName && ext.fullName !== user.fullName) {
+            user = await prisma.user.update({
+              where: { id: user.id },
+              data: { fullName: ext.fullName },
+              include: { role: true, sitePermissions: true },
+            });
+          }
+        } else {
+          // Auto-provision new user with configured default role (IP_VIEWER)
+          const targetRoleCode =
+            (Object.values(RoleCode) as string[]).includes(env.externalAuthDefaultRole)
+              ? (env.externalAuthDefaultRole as RoleCode)
+              : RoleCode.IP_VIEWER;
+          const defaultRole =
+            (await prisma.role.findUnique({ where: { code: targetRoleCode } })) ||
+            (await prisma.role.findUnique({ where: { code: RoleCode.IP_VIEWER } })) ||
+            (await prisma.role.findUnique({ where: { code: RoleCode.VIEWER } }));
+
+          if (!defaultRole) {
+            res.status(500).json({ error: 'Default role not initialized' });
+            return;
+          }
+
+          let safeEmail = ext.email || `${ext.username.toLowerCase()}@external.local`;
+          const emailTaken = await prisma.user.findUnique({ where: { email: safeEmail } });
+          if (emailTaken) {
+            safeEmail = `${ext.username.toLowerCase()}.${Date.now()}@external.local`;
+          }
+
+          const allSites = await prisma.site.findMany({ select: { id: true } });
+
+          user = await prisma.user.create({
+            data: {
+              username: ext.username,
+              email: safeEmail,
+              fullName: ext.fullName || ext.username,
+              passwordHash: await hashPassword(generateRandomToken(24)),
+              roleId: defaultRole.id,
+              isActive: true,
+              mustChangePassword: false,
+              ...(allSites.length > 0
+                ? {
+                    sitePermissions: {
+                      create: allSites.map((s) => ({
+                        siteId: s.id,
+                        canViewInventory: true,
+                        canEditInventory: false,
+                        canViewDiagram: true,
+                        canEditDiagram: false,
+                        canViewIpam: true,
+                        canEditIpam: false,
+                        canViewDocuments: true,
+                        canEditDocuments: false,
+                        canDeleteDocuments: false,
+                        canViewCredentials: false,
+                        canEditCredentials: false,
+                        canViewMaintenance: true,
+                        canEditMaintenance: false,
+                        canViewNasMonitor: false,
+                        canViewServerMonitor: false,
+                        canManageSite: false,
+                      })),
+                    },
+                  }
+                : {}),
+            },
+            include: {
+              role: true,
+              sitePermissions: true,
+            },
+          });
+        }
+      }
     }
 
-    const valid = await verifyPassword(password, user.passwordHash);
-    if (!valid) {
-      await recordAuditLog({
-        req,
-        userId: user.id,
-        username: user.username,
-        action: 'USER_LOGIN',
-        module: 'AUTH',
-        result: AuditResult.FAILURE,
-        details: { reason: 'Incorrect password' },
-      });
+    if (authSource === 'LOCAL') {
+      if (!user || !user.isActive) {
+        await recordAuditLog({
+          req,
+          username: trimmedInput,
+          action: 'USER_LOGIN',
+          module: 'AUTH',
+          result: AuditResult.FAILURE,
+          details: { reason: 'Invalid credentials or inactive account' },
+        });
+        res.status(401).json({ error: 'Invalid username or password' });
+        return;
+      }
+
+      const valid = await verifyPassword(password, user.passwordHash);
+      if (!valid) {
+        await recordAuditLog({
+          req,
+          userId: user.id,
+          username: user.username,
+          action: 'USER_LOGIN',
+          module: 'AUTH',
+          result: AuditResult.FAILURE,
+          details: { reason: 'Incorrect password' },
+        });
+        res.status(401).json({ error: 'Invalid username or password' });
+        return;
+      }
+    }
+
+    if (!user) {
       res.status(401).json({ error: 'Invalid username or password' });
       return;
     }
@@ -139,6 +253,7 @@ router.post('/login', loginRateLimiter, async (req, res, next) => {
       action: 'USER_LOGIN',
       module: 'AUTH',
       result: AuditResult.SUCCESS,
+      details: { authSource },
     });
 
     res.json({
