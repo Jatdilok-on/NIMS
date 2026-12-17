@@ -97,6 +97,19 @@ export async function createSystemBackup(options: {
         documentVersions: await prisma.documentVersion.findMany(),
         maintenanceRecords: await prisma.maintenanceRecord.findMany(),
         systemSettings: await prisma.systemSetting.findMany(),
+        nasMonitorConfigs: await prisma.nasMonitorConfig.findMany(),
+        nasMonitorProfiles: await prisma.nasMonitorProfile.findMany(),
+        nasBackupJobs: await prisma.nasBackupJob.findMany(),
+        nasStorageSnapshots: await prisma.nasStorageSnapshot.findMany(),
+        nasBackupRuns: await prisma.nasBackupRun.findMany(),
+        nasSecurityAlerts: await prisma.nasSecurityAlert.findMany(),
+        nasIntegrityRuns: await prisma.nasIntegrityRun.findMany(),
+        nasNotificationLogs: await prisma.nasNotificationLog.findMany(),
+        serverMonitorConfigs: await prisma.serverMonitorConfig.findMany(),
+        serverMonitorHosts: await prisma.serverMonitorHost.findMany(),
+        serverMetricSamples: await prisma.serverMetricSample.findMany(),
+        serverResourceAlerts: await prisma.serverResourceAlert.findMany(),
+        serverNotificationLogs: await prisma.serverNotificationLog.findMany(),
       };
       dbBuffer = Buffer.from(JSON.stringify(dbSnapshot, null, 2), 'utf8');
       manifest.dbChecksum = crypto.createHash('sha256').update(dbBuffer).digest('hex');
@@ -301,6 +314,19 @@ export async function restoreFromBackupArchive(backupFilePath: string): Promise<
     const data = JSON.parse(raw);
 
     // Clear operational collections in reverse dependency order (MongoDB-compatible without multi-doc transactions)
+    await prisma.serverNotificationLog.deleteMany();
+    await prisma.serverResourceAlert.deleteMany();
+    await prisma.serverMetricSample.deleteMany();
+    await prisma.serverMonitorHost.deleteMany();
+    await prisma.serverMonitorConfig.deleteMany();
+    await prisma.nasNotificationLog.deleteMany();
+    await prisma.nasIntegrityRun.deleteMany();
+    await prisma.nasSecurityAlert.deleteMany();
+    await prisma.nasStorageSnapshot.deleteMany();
+    await prisma.nasBackupRun.deleteMany();
+    await prisma.nasBackupJob.deleteMany();
+    await prisma.nasMonitorProfile.deleteMany();
+    await prisma.nasMonitorConfig.deleteMany();
     await prisma.documentVersion.deleteMany();
     await prisma.document.deleteMany();
     await prisma.project.deleteMany();
@@ -439,6 +465,58 @@ export async function restoreFromBackupArchive(backupFilePath: string): Promise<
     }
     if (Array.isArray(data.maintenanceRecords) && data.maintenanceRecords.length) {
       await prisma.maintenanceRecord.createMany({ data: data.maintenanceRecords });
+      restoredTables++;
+    }
+    if (Array.isArray(data.nasMonitorConfigs) && data.nasMonitorConfigs.length) {
+      await prisma.nasMonitorConfig.createMany({ data: data.nasMonitorConfigs });
+      restoredTables++;
+    }
+    if (Array.isArray(data.nasMonitorProfiles) && data.nasMonitorProfiles.length) {
+      await prisma.nasMonitorProfile.createMany({ data: data.nasMonitorProfiles });
+      restoredTables++;
+    }
+    if (Array.isArray(data.nasBackupJobs) && data.nasBackupJobs.length) {
+      await prisma.nasBackupJob.createMany({ data: data.nasBackupJobs });
+      restoredTables++;
+    }
+    if (Array.isArray(data.nasStorageSnapshots) && data.nasStorageSnapshots.length) {
+      await prisma.nasStorageSnapshot.createMany({ data: data.nasStorageSnapshots });
+      restoredTables++;
+    }
+    if (Array.isArray(data.nasBackupRuns) && data.nasBackupRuns.length) {
+      await prisma.nasBackupRun.createMany({ data: data.nasBackupRuns });
+      restoredTables++;
+    }
+    if (Array.isArray(data.nasSecurityAlerts) && data.nasSecurityAlerts.length) {
+      await prisma.nasSecurityAlert.createMany({ data: data.nasSecurityAlerts });
+      restoredTables++;
+    }
+    if (Array.isArray(data.nasIntegrityRuns) && data.nasIntegrityRuns.length) {
+      await prisma.nasIntegrityRun.createMany({ data: data.nasIntegrityRuns });
+      restoredTables++;
+    }
+    if (Array.isArray(data.nasNotificationLogs) && data.nasNotificationLogs.length) {
+      await prisma.nasNotificationLog.createMany({ data: data.nasNotificationLogs });
+      restoredTables++;
+    }
+    if (Array.isArray(data.serverMonitorConfigs) && data.serverMonitorConfigs.length) {
+      await prisma.serverMonitorConfig.createMany({ data: data.serverMonitorConfigs });
+      restoredTables++;
+    }
+    if (Array.isArray(data.serverMonitorHosts) && data.serverMonitorHosts.length) {
+      await prisma.serverMonitorHost.createMany({ data: data.serverMonitorHosts });
+      restoredTables++;
+    }
+    if (Array.isArray(data.serverMetricSamples) && data.serverMetricSamples.length) {
+      await prisma.serverMetricSample.createMany({ data: data.serverMetricSamples });
+      restoredTables++;
+    }
+    if (Array.isArray(data.serverResourceAlerts) && data.serverResourceAlerts.length) {
+      await prisma.serverResourceAlert.createMany({ data: data.serverResourceAlerts });
+      restoredTables++;
+    }
+    if (Array.isArray(data.serverNotificationLogs) && data.serverNotificationLogs.length) {
+      await prisma.serverNotificationLog.createMany({ data: data.serverNotificationLogs });
       restoredTables++;
     }
   }

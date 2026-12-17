@@ -7,7 +7,7 @@ import { env } from '../config/env';
 import { hashToken } from '../lib/crypto';
 import { prisma } from '../lib/prisma';
 import { generateAgentScript } from '../lib/serverMonitor/collector';
-import { encodeMimeHeaderUtf8 } from '../lib/serverMonitor/notifier';
+import { encodeMimeHeaderUtf8, formatBatchedAlertPayload } from '../lib/serverMonitor/notifier';
 
 function mockSession(
   userId: string,
@@ -264,5 +264,32 @@ describe('Server & ESXi Resource Monitor Collector & Logs API', () => {
       .send({ channel: 'EMAIL' });
     expect(res.status).toBe(400);
     expect(res.body.error).toContain('SMTP Host');
+  });
+
+  it('bundles multiple server alerts into a single multi-server digest message', () => {
+    const batch = formatBatchedAlertPayload([
+      {
+        severity: 'CRITICAL',
+        hostName: 'WCS-ServerAMW',
+        hostIp: '191.20.110.7',
+        metricType: 'DISK',
+        subject: 'Disk C: critical',
+        message: 'Disk C: เหลือ 4.2 GB (3.8%)',
+      },
+      {
+        severity: 'WARNING',
+        hostName: 'SQL-ServerAMW',
+        hostIp: '191.20.110.4',
+        metricType: 'RAM',
+        subject: 'RAM high',
+        message: 'RAM Usage 88.5% (เกณฑ์ 85%)',
+      },
+    ]);
+    expect(batch.highestSeverity).toBe('CRITICAL');
+    expect(batch.hostCount).toBe(2);
+    expect(batch.subject).toContain('2 รายการ');
+    expect(batch.subject).toContain('2 เครื่อง');
+    expect(batch.fullText).toContain('1. 🔴 [CRITICAL] WCS-ServerAMW (191.20.110.7) [DISK]');
+    expect(batch.fullText).toContain('2. 🟡 [WARNING] SQL-ServerAMW (191.20.110.4) [RAM]');
   });
 });

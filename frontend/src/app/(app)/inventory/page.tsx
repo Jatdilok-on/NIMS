@@ -11,10 +11,10 @@ function InventoryPageContent() {
   const { t } = useI18n();
   const searchParams = useSearchParams();
 
-  const initialSiteId = searchParams.get('siteId');
-  const initialCategory = searchParams.get('category');
-  const initialStatus = searchParams.get('status');
-  const initialDeviceId = searchParams.get('deviceId');
+  const initialSiteId = searchParams?.get('siteId') ?? null;
+  const initialCategory = searchParams?.get('category') ?? null;
+  const initialStatus = searchParams?.get('status') ?? null;
+  const initialDeviceId = searchParams?.get('deviceId') ?? null;
 
   const canEdit =
     user?.roleCode === 'SUPER_ADMIN' ||

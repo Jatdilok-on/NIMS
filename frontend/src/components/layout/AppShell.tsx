@@ -41,7 +41,7 @@ function ServerMonitorMenuIcon({ className = 'w-5 h-5' }: { className?: string }
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
+  const pathname = usePathname() || '';
   const router = useRouter();
   const { user, organizationName, logout } = useAuth();
   const { t } = useI18n();

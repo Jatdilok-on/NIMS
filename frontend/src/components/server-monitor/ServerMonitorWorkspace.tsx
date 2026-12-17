@@ -269,14 +269,19 @@ export function ServerMonitorWorkspace() {
 
   useEffect(() => {
     if (!openActionMenuId) return;
-    const closeMenu = () => setOpenActionMenuId(null);
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') closeMenu();
+    const onDocMouseDown = (e: MouseEvent) => {
+      if (e.target instanceof Element && e.target.closest('[data-host-action-menu]')) {
+        return;
+      }
+      setOpenActionMenuId(null);
     };
-    document.addEventListener('mousedown', closeMenu);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenActionMenuId(null);
+    };
+    document.addEventListener('mousedown', onDocMouseDown);
     document.addEventListener('keydown', onKey);
     return () => {
-      document.removeEventListener('mousedown', closeMenu);
+      document.removeEventListener('mousedown', onDocMouseDown);
       document.removeEventListener('keydown', onKey);
     };
   }, [openActionMenuId]);
@@ -622,13 +627,15 @@ export function ServerMonitorWorkspace() {
           body: JSON.stringify({ osType, serverUrl }),
         },
       );
-      const blob = new Blob([res.content], { type: 'text/plain;charset=utf-8' });
+      const blob = new Blob([res.content], { type: 'application/octet-stream' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
       a.download = res.fileName;
+      document.body.appendChild(a);
       a.click();
-      URL.revokeObjectURL(url);
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 5000);
       setNoticeMsg(tx(`ดาวน์โหลดสคริปต์ Agent (${res.fileName}) พร้อม Token ใหม่เรียบร้อยแล้ว`, `Downloaded Agent script (${res.fileName}) with a new token.`));
       await loadAll();
     } catch (err) {
@@ -782,8 +789,10 @@ export function ServerMonitorWorkspace() {
       const a = document.createElement('a');
       a.href = url;
       a.download = `nims-server-logs-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
       a.click();
-      URL.revokeObjectURL(url);
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 5000);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : tx('Export CSV ไม่สำเร็จ', 'Failed to export CSV'));
     }
@@ -1687,7 +1696,7 @@ export function ServerMonitorWorkspace() {
                         </button>
                       )}
                       {canEdit && (
-                        <div className="relative" onMouseDown={(e) => e.stopPropagation()}>
+                        <div className="relative" data-host-action-menu="true">
                           <button
                             type="button"
                             onClick={() =>
@@ -1701,7 +1710,7 @@ export function ServerMonitorWorkspace() {
                           </button>
 
                           {openActionMenuId === h.id && (
-                            <div className="absolute right-0 bottom-full mb-1.5 w-56 rounded-xl border border-[var(--nims-border)] bg-[var(--nims-surface)] shadow-2xl py-1.5 z-30 text-xs">
+                            <div className="absolute right-0 bottom-full mb-1.5 w-56 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl py-1.5 z-50 text-xs">
                               {h.pollMethod !== 'SELF_LOCAL' && (
                                 <>
                                   <button

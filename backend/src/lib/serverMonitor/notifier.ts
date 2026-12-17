@@ -211,28 +211,72 @@ async function postJson(url: string, body: unknown, headers: Record<string, stri
   }
 }
 
-export async function dispatchServerAlertNotification(
-  input: ServerAlertDispatchInput,
-): Promise<string[]> {
-  const channelsSent: string[] = ['DASHBOARD'];
+const ALERT_BATCH_WINDOW_MS = 60_000;
+const pendingAlerts: ServerAlertDispatchInput[] = [];
+let batchTimer: ReturnType<typeof setTimeout> | null = null;
 
-  await prisma.serverNotificationLog.create({
-    data: {
-      siteId: input.siteId ?? null,
-      alertId: input.alertId ?? null,
-      channel: 'DASHBOARD',
-      severity: input.severity,
-      subject: input.subject,
-      message: input.message,
-      deliveryStatus: 'SENT',
-    },
+export function formatBatchedAlertPayload(items: ServerAlertDispatchInput[]): {
+  subject: string;
+  fullText: string;
+  highestSeverity: 'WARNING' | 'CRITICAL';
+  hostCount: number;
+} {
+  if (items.length === 1) {
+    const item = items[0];
+    const badge = item.severity === 'CRITICAL' ? '🔴 [CRITICAL]' : '🟡 [WARNING]';
+    const subject = `${badge} ${item.subject}`;
+    const fullText = `${subject}\nHost: ${item.hostName}${item.hostIp ? ` (${item.hostIp})` : ''}\nMetric: ${item.metricType}\nDetail: ${item.message}`;
+    return {
+      subject,
+      fullText,
+      highestSeverity: item.severity,
+      hostCount: 1,
+    };
+  }
+
+  let criticalCount = 0;
+  let warningCount = 0;
+  const hostKeys = new Set<string>();
+  const lines: string[] = [];
+
+  items.forEach((item, idx) => {
+    if (item.severity === 'CRITICAL') criticalCount++;
+    else warningCount++;
+    hostKeys.add(`${item.hostName}|${item.hostIp || ''}`);
+    const badge = item.severity === 'CRITICAL' ? '🔴 [CRITICAL]' : '🟡 [WARNING]';
+    const ipPart = item.hostIp ? ` (${item.hostIp})` : '';
+    lines.push(`${idx + 1}. ${badge} ${item.hostName}${ipPart} [${item.metricType}]\n   • ${item.message}`);
   });
+
+  const highestSeverity: 'WARNING' | 'CRITICAL' = criticalCount > 0 ? 'CRITICAL' : 'WARNING';
+  const hostCount = hostKeys.size;
+  const subject = `🚨 [NIMS Server Monitor] แจ้งเตือน ${items.length} รายการ (${hostCount} เครื่อง) — Critical ${criticalCount} / Warning ${warningCount}`;
+  const fullText = [
+    `🚨 [NIMS Server Monitor] สรุปแจ้งเตือน ${items.length} รายการ (${hostCount} เครื่อง)`,
+    `Critical: ${criticalCount} | Warning: ${warningCount}`,
+    '----------------------------------------',
+    ...lines,
+  ].join('\n');
+
+  return { subject, fullText, highestSeverity, hostCount };
+}
+
+export async function flushPendingServerAlerts(): Promise<string[]> {
+  if (batchTimer) {
+    clearTimeout(batchTimer);
+    batchTimer = null;
+  }
+  if (pendingAlerts.length === 0) return [];
+
+  const batch = pendingAlerts.splice(0, pendingAlerts.length);
+  const channelsSent: string[] = ['DASHBOARD'];
 
   const cfg = await prisma.serverMonitorConfig.findUnique({ where: { key: 'default' } });
   if (!cfg) return channelsSent;
 
-  const badge = input.severity === 'CRITICAL' ? '🔴 [CRITICAL]' : '🟡 [WARNING]';
-  const fullText = `${badge} ${input.subject}\nHost: ${input.hostName}${input.hostIp ? ` (${input.hostIp})` : ''}\nMetric: ${input.metricType}\nDetail: ${input.message}`;
+  const { subject, fullText, highestSeverity } = formatBatchedAlertPayload(batch);
+  const primary = batch[0];
+  const alertIds = batch.map((b) => b.alertId).filter((id): id is string => Boolean(id));
 
   // 1. Telegram Bot API (Free Unlimited)
   if (cfg.telegramEnabled && cfg.telegramBotTokenEnc && cfg.telegramChatId) {
@@ -240,16 +284,16 @@ export async function dispatchServerAlertNotification(
       const botToken = decryptSecret(cfg.telegramBotTokenEnc);
       await postJson(`https://api.telegram.org/bot${botToken}/sendMessage`, {
         chat_id: cfg.telegramChatId,
-        text: fullText,
+        text: fullText.slice(0, 4000),
       });
       channelsSent.push('TELEGRAM');
       await prisma.serverNotificationLog.create({
         data: {
-          siteId: input.siteId ?? null,
-          alertId: input.alertId ?? null,
+          siteId: primary.siteId ?? null,
+          alertId: primary.alertId ?? null,
           channel: 'TELEGRAM',
-          severity: input.severity,
-          subject: input.subject,
+          severity: highestSeverity,
+          subject,
           message: fullText,
           recipient: cfg.telegramChatId,
           deliveryStatus: 'SENT',
@@ -258,11 +302,11 @@ export async function dispatchServerAlertNotification(
     } catch (err) {
       await prisma.serverNotificationLog.create({
         data: {
-          siteId: input.siteId ?? null,
-          alertId: input.alertId ?? null,
+          siteId: primary.siteId ?? null,
+          alertId: primary.alertId ?? null,
           channel: 'TELEGRAM',
-          severity: input.severity,
-          subject: input.subject,
+          severity: highestSeverity,
+          subject,
           message: fullText,
           recipient: cfg.telegramChatId,
           deliveryStatus: 'FAILED',
@@ -279,13 +323,9 @@ export async function dispatchServerAlertNotification(
       await postJson(webhookUrl, {
         embeds: [
           {
-            title: `${badge} ${input.subject}`,
-            description: input.message,
-            color: input.severity === 'CRITICAL' ? 0xef4444 : 0xf59e0b,
-            fields: [
-              { name: 'Host', value: `${input.hostName} (${input.hostIp || '-'})`, inline: true },
-              { name: 'Metric', value: input.metricType, inline: true },
-            ],
+            title: subject.slice(0, 250),
+            description: fullText.slice(0, 3900),
+            color: highestSeverity === 'CRITICAL' ? 0xef4444 : 0xf59e0b,
             timestamp: new Date().toISOString(),
           },
         ],
@@ -293,11 +333,11 @@ export async function dispatchServerAlertNotification(
       channelsSent.push('DISCORD');
       await prisma.serverNotificationLog.create({
         data: {
-          siteId: input.siteId ?? null,
-          alertId: input.alertId ?? null,
+          siteId: primary.siteId ?? null,
+          alertId: primary.alertId ?? null,
           channel: 'DISCORD',
-          severity: input.severity,
-          subject: input.subject,
+          severity: highestSeverity,
+          subject,
           message: fullText,
           recipient: 'Discord Webhook',
           deliveryStatus: 'SENT',
@@ -306,11 +346,11 @@ export async function dispatchServerAlertNotification(
     } catch (err) {
       await prisma.serverNotificationLog.create({
         data: {
-          siteId: input.siteId ?? null,
-          alertId: input.alertId ?? null,
+          siteId: primary.siteId ?? null,
+          alertId: primary.alertId ?? null,
           channel: 'DISCORD',
-          severity: input.severity,
-          subject: input.subject,
+          severity: highestSeverity,
+          subject,
           message: fullText,
           recipient: 'Discord Webhook',
           deliveryStatus: 'FAILED',
@@ -335,11 +375,11 @@ export async function dispatchServerAlertNotification(
       channelsSent.push('LINE');
       await prisma.serverNotificationLog.create({
         data: {
-          siteId: input.siteId ?? null,
-          alertId: input.alertId ?? null,
+          siteId: primary.siteId ?? null,
+          alertId: primary.alertId ?? null,
           channel: 'LINE',
-          severity: input.severity,
-          subject: input.subject,
+          severity: highestSeverity,
+          subject,
           message: fullText,
           recipient: cfg.lineTargetId,
           deliveryStatus: 'SENT',
@@ -348,11 +388,11 @@ export async function dispatchServerAlertNotification(
     } catch (err) {
       await prisma.serverNotificationLog.create({
         data: {
-          siteId: input.siteId ?? null,
-          alertId: input.alertId ?? null,
+          siteId: primary.siteId ?? null,
+          alertId: primary.alertId ?? null,
           channel: 'LINE',
-          severity: input.severity,
-          subject: input.subject,
+          severity: highestSeverity,
+          subject,
           message: fullText,
           recipient: cfg.lineTargetId,
           deliveryStatus: 'FAILED',
@@ -374,17 +414,17 @@ export async function dispatchServerAlertNotification(
         pass: smtpPass,
         from: cfg.smtpFrom,
         recipients: cfg.smtpRecipients,
-        subject: `${badge} ${input.subject}`,
+        subject,
         body: fullText,
       });
       channelsSent.push('EMAIL');
       await prisma.serverNotificationLog.create({
         data: {
-          siteId: input.siteId ?? null,
-          alertId: input.alertId ?? null,
+          siteId: primary.siteId ?? null,
+          alertId: primary.alertId ?? null,
           channel: 'EMAIL',
-          severity: input.severity,
-          subject: input.subject,
+          severity: highestSeverity,
+          subject,
           message: fullText,
           recipient: cfg.smtpRecipients.join(', '),
           deliveryStatus: 'SENT',
@@ -393,11 +433,11 @@ export async function dispatchServerAlertNotification(
     } catch (err) {
       await prisma.serverNotificationLog.create({
         data: {
-          siteId: input.siteId ?? null,
-          alertId: input.alertId ?? null,
+          siteId: primary.siteId ?? null,
+          alertId: primary.alertId ?? null,
           channel: 'EMAIL',
-          severity: input.severity,
-          subject: input.subject,
+          severity: highestSeverity,
+          subject,
           message: fullText,
           recipient: cfg.smtpRecipients.join(', '),
           deliveryStatus: 'FAILED',
@@ -407,7 +447,42 @@ export async function dispatchServerAlertNotification(
     }
   }
 
+  if (channelsSent.length > 1 && alertIds.length > 0) {
+    await prisma.serverResourceAlert
+      .updateMany({
+        where: { id: { in: alertIds } },
+        data: { channelsSent },
+      })
+      .catch(() => undefined);
+  }
+
   return channelsSent;
+}
+
+export async function dispatchServerAlertNotification(
+  input: ServerAlertDispatchInput,
+): Promise<string[]> {
+  await prisma.serverNotificationLog.create({
+    data: {
+      siteId: input.siteId ?? null,
+      alertId: input.alertId ?? null,
+      channel: 'DASHBOARD',
+      severity: input.severity,
+      subject: input.subject,
+      message: input.message,
+      deliveryStatus: 'SENT',
+    },
+  });
+
+  pendingAlerts.push(input);
+  if (!batchTimer) {
+    batchTimer = setTimeout(() => {
+      void flushPendingServerAlerts().catch(() => undefined);
+    }, ALERT_BATCH_WINDOW_MS);
+    batchTimer.unref?.();
+  }
+
+  return ['DASHBOARD'];
 }
 
 export async function sendTestChannelNotification(

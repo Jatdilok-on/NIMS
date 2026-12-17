@@ -52,8 +52,8 @@ export interface AuditInput {
 
 export function extractClientIp(req?: Request): string | null {
   if (!req) return null;
-  if (req.ip) return req.ip;
-  return req.socket?.remoteAddress || null;
+  const raw = req.ip || req.socket?.remoteAddress || null;
+  return raw ? raw.replace(/^::ffff:/, '') : null;
 }
 
 export async function recordAuditLog(input: AuditInput): Promise<void> {

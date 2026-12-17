@@ -48,10 +48,10 @@ export default function SiteDetailPage() {
   const router = useRouter();
   const { user } = useAuth();
   const { t, lang } = useI18n();
-  const siteId = String(params.id);
+  const siteId = String(params?.id ?? '');
 
-  const initialTab = (searchParams.get('tab') as SiteTab) || 'overview';
-  const initialDeviceId = searchParams.get('deviceId');
+  const initialTab = (searchParams?.get('tab') as SiteTab) || 'overview';
+  const initialDeviceId = searchParams?.get('deviceId') ?? null;
 
   const [tab, setTab] = useState<SiteTab>(initialTab);
   const [site, setSite] = useState<Site | null>(null);
@@ -84,7 +84,7 @@ export default function SiteDetailPage() {
   }, [loadSite]);
 
   useEffect(() => {
-    const t = searchParams.get('tab') as SiteTab | null;
+    const t = (searchParams?.get('tab') as SiteTab | null) ?? null;
     if (t) setTab(t);
   }, [searchParams]);
 

@@ -31,7 +31,7 @@ import serverMonitorRoutes from './routes/serverMonitor.routes';
 export function createApp() {
   const app = express();
 
-  app.set('trust proxy', 1);
+  app.set('trust proxy', 'loopback');
   app.use(
     helmet({
       crossOriginResourcePolicy: { policy: 'cross-origin' },
