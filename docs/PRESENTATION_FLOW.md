@@ -165,7 +165,8 @@ flowchart LR
 1. **Server / ESXi / VM Resource Monitor (`/server-monitor`):**
    - ติดตาม `CPU Utilization`, `RAM Usage`, `Disk Free Space / Datastores` และ `Network Adapter (%)` แบบ **Real-time LIVE** (ปรับรอบดึงข้อมูลรายเครื่องได้ตั้งแต่ `2 วินาที – 30 นาที` และกราฟ AreaChart แบบต่อเนื่อง)
    - แท็บ **Log สถานะ Server** กรองตามเครื่อง / สถานะ (`HEALTHY`, `WARNING`, `CRITICAL`) / ช่วงเวลา และส่งออก **CSV**
-   - แจ้งเตือนครบ 4 ช่องทาง: **Telegram Bot**, **Discord Webhook**, **LINE Messaging API** และ **Email (SMTP)** (รองรับ Port `25`, `587` STARTTLS, `465` SSL/TLS)
+   - รองรับ **ตั้งเกณฑ์แจ้งเตือนเฉพาะเครื่อง (Per-Host Custom Thresholds)** พร้อมป้าย **`เกณฑ์เฉพาะเครื่อง`** บนการ์ด, สีหลอดตรงตามเกณฑ์จริง (`<% AND <GB` สำหรับ Disk), และบันทึก Audit Log รายละเอียดทุกครั้งที่มีการแก้ไข
+   - แจ้งเตือนแบบรวมรอบ **60 วินาที (Alert Batching)** ครบ 4 ช่องทาง: **Telegram Bot**, **Discord Webhook**, **LINE Messaging API** และ **Email (SMTP)** รูปแบบ **Responsive HTML** (รองรับหลายผู้รับ, แสดงพื้นที่ `ทั้งหมด / ใช้ไป / ว่างเหลือ`, Port `25`, `587` STARTTLS, `465` SSL/TLS)
 2. **NAS Backup Security Monitor (`/nas-monitor`):**
    - ทำงานแบบ **100% Offline & Read-Only** (ห้ามใช้ `root`/`admin`) ตรวจงาน Backup บน SMB/UNC Share, ความจุ Storage, RAID/SMART, SHA-256 Integrity และออกรายงาน PDF/CSV/Excel
 3. **IT Service Device Check Runbook (`/runbook`):**

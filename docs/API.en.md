@@ -83,7 +83,7 @@ Base URL: `/api` (proxied via Next.js `/api/*` or directly at `http://localhost:
 - `GET /api/server-monitor/dashboard?siteId=` — KPIs, monitored hosts, unregistered devices, open alerts, notification logs
 - `GET /api/server-monitor/hosts/:id/history?limit=` — Time-series CPU/RAM/NIC history for live charts
 - `GET /api/server-monitor/logs?hostId=&healthState=&from=&to=&page=&pageSize=&format=csv` — Telemetry logs & CSV export
-- `POST /api/server-monitor/hosts` / `PATCH /api/server-monitor/hosts/:id` / `DELETE /api/server-monitor/hosts/:id`
+- `POST /api/server-monitor/hosts` / `PATCH /api/server-monitor/hosts/:id` (supports per-host `alertOverridesJson` custom thresholds with detailed Audit Log recording) / `DELETE /api/server-monitor/hosts/:id`
 - `POST /api/server-monitor/hosts/:id/agent-script` (`windows` | `windows-service` | `linux` | `esxi`)
 - `GET /api/server-monitor/config` / `PUT /api/server-monitor/config` / `POST /api/server-monitor/config/test-channel` (`TELEGRAM` | `DISCORD` | `LINE` | `EMAIL`)
 

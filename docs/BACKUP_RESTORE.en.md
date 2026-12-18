@@ -5,7 +5,7 @@
 ## 1. What Each Backup Archive Contains
 
 Each NIMS backup is a portable `.zip` archive (`nims-backup-<timestamp>.zip`) stored in `BACKUP_ROOT` (Local disk or mounted NAS):
-- `database.json` — Logical snapshot of all NIMS tables (sites, devices, IPAM, encrypted credentials, diagrams, documents, maintenance logs, users, permissions, settings)
+- `database.json` — Logical snapshot of all NIMS tables (sites, devices, IPAM, encrypted credentials, diagrams, documents, maintenance logs, users, permissions, **Server Monitor**, **NAS Monitor**, and system settings)
 - `storage/` — Complete directory tree of uploaded Diagrams, Project Documents, and Branding assets organized by site
 - `manifest.json` — Timestamp and SHA-256 checksum of the database snapshot
 

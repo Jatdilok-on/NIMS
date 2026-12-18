@@ -83,7 +83,7 @@ Base URL: `/api` (เรียกผ่าน Next.js proxy `/api/*` หรื�
 - `GET /api/server-monitor/dashboard?siteId=` — KPI, รายการเครื่องที่ติดตาม, เครื่องที่ยังไม่ลงทะเบียน, แจ้งเตือนที่เปิดอยู่ และประวัติส่งข้อความ
 - `GET /api/server-monitor/hosts/:id/history?limit=` — ประวัติ CPU/RAM/NIC สำหรับวาดกราฟ Real-time
 - `GET /api/server-monitor/logs?hostId=&healthState=&from=&to=&page=&pageSize=&format=csv` — ดู Log ย้อนหลังและส่งออก CSV
-- `POST /api/server-monitor/hosts` / `PATCH /api/server-monitor/hosts/:id` / `DELETE /api/server-monitor/hosts/:id`
+- `POST /api/server-monitor/hosts` / `PATCH /api/server-monitor/hosts/:id` (รองรับ `alertOverridesJson` ตั้งเกณฑ์เฉพาะเครื่อง พร้อมบันทึก Audit Log รายละเอียด) / `DELETE /api/server-monitor/hosts/:id`
 - `POST /api/server-monitor/hosts/:id/agent-script` (`windows` | `windows-service` | `linux` | `esxi`)
 - `GET /api/server-monitor/config` / `PUT /api/server-monitor/config` / `POST /api/server-monitor/config/test-channel` (`TELEGRAM` | `DISCORD` | `LINE` | `EMAIL`)
 

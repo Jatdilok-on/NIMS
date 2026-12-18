@@ -160,9 +160,10 @@ flowchart LR
 ```
 
 1. **Server / ESXi / VM Resource Monitor (`/server-monitor`):**
-   - Tracks `CPU Utilization`, `RAM Usage`, `Disk Drives / Datastores` (Used / Total / Free % with color thresholds `<50%` yellow, `<15%` red), `Network Adapters (%)`, and **Windows Version / OS Build / Latest KB Patch** in **Real-time LIVE** (`2s–10s` screen refresh, per-host `pollIntervalSec` `2s–30m`).
+   - Tracks `CPU Utilization`, `RAM Usage`, `Disk Drives / Datastores` (Used / Total / Free % with threshold-aligned colors), `Network Adapters (%)`, and **Windows Version / OS Build / Latest KB Patch** in **Real-time LIVE** (`2s–10s` screen refresh, per-host `pollIntervalSec` `2s–30m`).
    - **Telemetry Logs Tab** with host, health (`HEALTHY`, `WARNING`, `CRITICAL`), and time-window filters plus **CSV export**.
-   - **4 Alert Channels:** **Telegram Bot**, **Discord Webhook**, **LINE Messaging API**, and **Email (SMTP)** (Port `25`, `587` STARTTLS, `465` SSL/TLS).
+   - Supports **Per-Host Custom Threshold Overrides** with `Custom Alert` card badges, threshold-aligned Disk/CPU/RAM bars (`<% AND <GB` disk logic), and detailed **Audit Logs** on every change.
+   - **60-second Batched Alerts** across **4 Channels:** **Telegram Bot**, **Discord Webhook**, **LINE Messaging API**, and **Responsive HTML Email (SMTP)** (multi-recipient support, `Total / Used / Free` formatting, Port `25`, `587` STARTTLS, `465` SSL/TLS).
 2. **NAS Backup Security Monitor (`/nas-monitor`):**
    - **100% Offline & Read-Only** (`root`/`admin` blocked) monitoring of SMB/UNC backup jobs, Storage/RAID/SMART health, SHA-256 integrity, and offline PDF/CSV/Excel reports.
 3. **IT Service Device Check Runbook (`/runbook`):**
