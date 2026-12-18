@@ -1,4 +1,4 @@
-> 🌐 **Language:** [🇹🇭 ภาษาไทย](README.md) | **🇺🇸 English**
+> 🌐 **Language:** [🇹🇭 ภาษาไทย](README.md) | **🇺🇸 English** | **Version:** `v1.5.0`
 
 # NIMS – Network Infrastructure Management System
 
@@ -62,7 +62,8 @@ An on-premise web application for centralized multi-site network infrastructure 
   - Real-time **LIVE** tracking of **CPU Utilization**, **RAM Usage**, **Disk Free Space / Datastores**, and **Network Adapter (%)** with configurable screen refresh (`2s` / `3s` / `5s` / `10s`), per-host poll intervals (`2s – 30m`), and live AreaCharts.
   - Multi-platform collectors: **Windows Server / VM** (PowerShell + background `.bat` service), **Linux Server / VM** (Bash + `systemd`), **VMware ESXi Host** (PowerCLI), and **Local Self-Monitoring**.
   - **Server Telemetry Logs** tab with host, health (`HEALTHY`, `WARNING`, `CRITICAL`), and time-window filters (`15m`, `1h`, `24h`, `7d`) plus **CSV export**.
-  - Configurable `Warning` / `Critical` thresholds, duration/cooldown anti-spam, and multi-channel alerting via **Telegram Bot**, **Discord Webhook**, **LINE Messaging API**, and **Email (SMTP)** (Port `25`, STARTTLS `587`, SSL/TLS `465`, with per-channel test buttons).
+  - Configurable `Warning` / `Critical` thresholds (global defaults + **per-host custom threshold overrides** with `Custom Alert` card badges, threshold-aligned Disk/CPU/RAM bars, `<% AND <GB` disk evaluation, and detailed **Audit Logs** on every change).
+  - Multi-channel **60-second batched alerting** via **Telegram Bot**, **Discord Webhook**, **LINE Messaging API**, and **Responsive HTML Email (SMTP)** (multi-recipient support, Port `25`, STARTTLS `587`, SSL/TLS `465`, `Total / Used / Free` formatting, and per-channel test buttons).
 
 - **NAS Backup Security Monitor (NBSM `/nas-monitor`)**
   - **100% Offline & Read-Only Architecture:** Rejects `root`/`admin` accounts, never deletes/modifies backup files or snapshots on the NAS, encrypts read-only credentials with **AES-256-GCM**, and automatically authenticates Windows SMB/UNC shares (`\\IP\share`) via `net use` when running under Scheduled Tasks.
@@ -71,7 +72,7 @@ An on-premise web application for centralized multi-site network infrastructure 
   - **Offline Reports & Alerts:** Generates Daily/Weekly/Monthly/Failure/Storage/Incident/Integrity reports in **PDF, CSV, and Excel (`.xlsx`)** 100% offline with full Audit Log recording.
 
 - **System Settings, Backup & Retention (`/settings`)**
-  - Portable `.zip` backups supporting **Full Backup (MongoDB + Storage Files)** or **Database Only** with optional **notes** and a SHA-256 manifest, for both manual and scheduled jobs (daily/weekly/monthly).
+  - Portable `.zip` backups supporting **Full Backup (MongoDB + Storage Files)** or **Database Only** (including all **Server Monitor** and **NAS Monitor** tables) with optional **notes** and a SHA-256 manifest, for both manual and scheduled jobs (daily/weekly/monthly).
   - Supports **manual backup deletion**, **configurable retention policies (`backupRetentionCount` / `auditRetentionDays`) + one-click Prune**, and live **MongoDB Replica Set (`rs0`)**, storage usage, and **disk free space** telemetry.
 
 - **1-Step Field Troubleshooting Runbook (`/runbook`)**

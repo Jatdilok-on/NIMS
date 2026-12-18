@@ -1,4 +1,4 @@
-> 🌐 **Language:** **🇹🇭 ภาษาไทย** | [🇺🇸 English](README.en.md)
+> 🌐 **Language:** **🇹🇭 ภาษาไทย** | [🇺🇸 English](README.en.md) | **Version:** `v1.5.0`
 
 # NIMS – ระบบบริหารจัดการโครงสร้างพื้นฐานเครือข่าย (Network Infrastructure Management System)
 
@@ -62,7 +62,8 @@
   - ติดตาม **`CPU Utilization`**, **`RAM Usage`**, **`Disk Free Space / Datastores`** และ **`Network Adapter (%)`** แบบ **Real-time LIVE** (รีเฟรชหน้าจอได้ทุก `2` / `3` / `5` / `10` วินาที, ปรับรอบดึงข้อมูลรายเครื่องได้ตั้งแต่ `2 วินาที – 30 นาที` และดูกราฟ Real-time AreaChart)
   - รองรับ Multi-Platform: **Windows Server / VM** (PowerShell + Service พื้นหลัง `.bat`), **Linux Server / VM** (Bash + `systemd`), **VMware ESXi Host** (PowerCLI), และ **Local Self-Monitoring** (เครื่อง NIMS เอง)
   - แท็บ **Log สถานะ Server (CPU/RAM/Disk/NIC)** กรองตามเครื่อง / สถานะ (`HEALTHY`, `WARNING`, `CRITICAL`) / ช่วงเวลา (`15m`, `1h`, `24h`, `7d`) พร้อมส่งออก **CSV**
-  - ตั้งเกณฑ์แจ้งเตือน (`Warning` / `Critical`, Duration, Cooldown) และส่ง Alert อัตโนมัติเข้า **Telegram Bot**, **Discord Webhook**, **LINE Messaging API** และ **Email (SMTP)** (รองรับ Port `25`, STARTTLS `587`, SSL/TLS `465` พร้อมปุ่มทดสอบส่งทุกช่องทาง)
+  - ตั้งเกณฑ์แจ้งเตือน (`Warning` / `Critical`, Duration, Cooldown) ทั้งแบบ **ค่ากลาง** และ **ตั้งเกณฑ์เฉพาะเครื่อง (Per-Host Custom Thresholds)** พร้อมป้าย **`เกณฑ์เฉพาะเครื่อง`** บนการ์ด, สีหลอดตรงตามเกณฑ์จริง (`<% AND <GB` สำหรับ Disk), และบันทึก **Audit Log** พร้อมรายละเอียดทุกครั้งที่มีการแก้ไข
+  - ส่ง Alert อัตโนมัติแบบรวมรอบ **60 วินาที (Alert Batching)** เข้า **Telegram Bot**, **Discord Webhook**, **LINE Messaging API** และ **Email (SMTP)** รูปแบบ **Responsive HTML** (รองรับหลายผู้รับ, Port `25`, STARTTLS `587`, SSL/TLS `465`, แสดงพื้นที่ `ทั้งหมด / ใช้ไป / ว่างเหลือ` พร้อมปุ่มทดสอบส่งทุกช่องทาง)
 
 - **ระบบตรวจสอบ Backup NAS (NAS Backup Security Monitor — NBSM `/nas-monitor`)**
   - **ทำงานแบบ 100% Offline & Read-Only:** ห้ามใช้บัญชี `root`/`admin`, ไม่มีสิทธิ์แก้ไข/ลบไฟล์ Backup หรือ Snapshot บนตัว NAS และเข้ารหัสข้อมูลบัญชี Read-Only ด้วย **AES-256-GCM** พร้อมเชื่อมต่อ SMB/UNC Share (`\\IP\share`) อัตโนมัติผ่าน `net use` เมื่อเข้าถึงจาก Windows Server
@@ -71,7 +72,7 @@
   - **รายงาน Offline & การแจ้งเตือน:** ออกรายงานรายวัน/รายสัปดาห์/รายเดือน/ความล้มเหลว/Storage/ความปลอดภัย/SHA-256 ในรูปแบบ **PDF, CSV, Excel (`.xlsx`)** แบบ Offline 100% พร้อมบันทึก Audit Log ทุกการเปลี่ยนแปลง
 
 - **ตั้งค่าระบบ สำรองและกู้คืนข้อมูล (System Settings, Backup & Retention `/settings`)**
-  - สร้างไฟล์สำรองแบบ ZIP (เลือกได้ทั้ง **Full Backup: MongoDB + Storage Files** หรือ **Database Only** พร้อมระบุ **Notes**) และมี SHA-256 Manifest ทั้งแบบกดสำรองเองและตั้งเวลาอัตโนมัติ (รายวัน/รายสัปดาห์/รายเดือน)
+  - สร้างไฟล์สำรองแบบ ZIP (เลือกได้ทั้ง **Full Backup: MongoDB + Storage Files** หรือ **Database Only** พร้อมระบุ **Notes** ครอบคลุมข้อมูล **Server Monitor** และ **NAS Monitor** ครบทุกตาราง) และมี SHA-256 Manifest ทั้งแบบกดสำรองเองและตั้งเวลาอัตโนมัติ (รายวัน/รายสัปดาห์/รายเดือน)
   - รองรับ **ลบ Backup ย้อนหลังรายไฟล์**, **ตั้ง Retention Policy (`backupRetentionCount` / `auditRetentionDays`) + กด Prune เคลียร์อัตโนมัติ**, และแสดงสถานะ **MongoDB Replica Set (`rs0`)**, พื้นที่ใช้งานจริง และพื้นที่ว่างดิสก์ (`Disk Free Space`) แบบเรียลไทม์
 
 - **คู่มือเช็กอุปกรณ์หน้างาน 1 ขั้นตอน (IT Service Runbook `/runbook`)**
