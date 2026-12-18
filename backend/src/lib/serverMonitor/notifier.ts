@@ -9,6 +9,19 @@ export function encodeMimeHeaderUtf8(text: string): string {
   return `=?UTF-8?B?${Buffer.from(clean, 'utf8').toString('base64')}?=`;
 }
 
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function wrapBase64Lines(str: string): string {
+  const b64 = Buffer.from(str, 'utf8').toString('base64');
+  return b64.match(/.{1,76}/g)?.join('\r\n') || '';
+}
+
 interface SmtpSendOptions {
   host: string;
   port: number;
@@ -19,6 +32,7 @@ interface SmtpSendOptions {
   recipients: string[];
   subject: string;
   body: string;
+  html?: string;
 }
 
 export async function sendSmtpEmail(opts: SmtpSendOptions): Promise<void> {
@@ -167,18 +181,45 @@ export async function sendSmtpEmail(opts: SmtpSendOptions): Promise<void> {
     }
     await sendCmd('DATA');
 
-    const dotStuffedBody = opts.body.replace(/\r?\n/g, '\r\n').replace(/^\./gm, '..');
-    const mimePayload = [
-      `From: <${cleanFrom}>`,
-      `To: ${cleanRecipients.map((r) => `<${r}>`).join(', ')}`,
-      `Subject: ${encodeMimeHeaderUtf8(opts.subject)}`,
-      'MIME-Version: 1.0',
-      'Content-Type: text/plain; charset=utf-8',
-      'Content-Transfer-Encoding: 8bit',
-      '',
-      dotStuffedBody,
-      '.',
-    ].join('\r\n');
+    let mimePayload: string;
+    if (opts.html) {
+      const boundary = `nims-alt-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+      mimePayload = [
+        `From: <${cleanFrom}>`,
+        `To: ${cleanRecipients.map((r) => `<${r}>`).join(', ')}`,
+        `Subject: ${encodeMimeHeaderUtf8(opts.subject)}`,
+        'MIME-Version: 1.0',
+        `Content-Type: multipart/alternative; boundary="${boundary}"`,
+        '',
+        `--${boundary}`,
+        'Content-Type: text/plain; charset=utf-8',
+        'Content-Transfer-Encoding: base64',
+        '',
+        wrapBase64Lines(opts.body),
+        '',
+        `--${boundary}`,
+        'Content-Type: text/html; charset=utf-8',
+        'Content-Transfer-Encoding: base64',
+        '',
+        wrapBase64Lines(opts.html),
+        '',
+        `--${boundary}--`,
+        '.',
+      ].join('\r\n');
+    } else {
+      const dotStuffedBody = opts.body.replace(/\r?\n/g, '\r\n').replace(/^\./gm, '..');
+      mimePayload = [
+        `From: <${cleanFrom}>`,
+        `To: ${cleanRecipients.map((r) => `<${r}>`).join(', ')}`,
+        `Subject: ${encodeMimeHeaderUtf8(opts.subject)}`,
+        'MIME-Version: 1.0',
+        'Content-Type: text/plain; charset=utf-8',
+        'Content-Transfer-Encoding: 8bit',
+        '',
+        dotStuffedBody,
+        '.',
+      ].join('\r\n');
+    }
 
     await sendCmd(mimePayload);
     socket.write('QUIT\r\n');
@@ -215,9 +256,124 @@ const ALERT_BATCH_WINDOW_MS = 60_000;
 const pendingAlerts: ServerAlertDispatchInput[] = [];
 let batchTimer: ReturnType<typeof setTimeout> | null = null;
 
+function buildServerAlertHtml(params: {
+  items: ServerAlertDispatchInput[];
+  criticalCount: number;
+  warningCount: number;
+  hostCount: number;
+  highestSeverity: 'WARNING' | 'CRITICAL';
+}): string {
+  const { items, criticalCount, warningCount, hostCount, highestSeverity } = params;
+  const headerAccent = highestSeverity === 'CRITICAL' ? '#dc2626' : '#d97706';
+  const headerLabel = highestSeverity === 'CRITICAL' ? 'CRITICAL ALERT' : 'WARNING ALERT';
+  const nowThai = new Date().toLocaleString('th-TH', {
+    timeZone: 'Asia/Bangkok',
+    hour12: false,
+  });
+
+  const rowsHtml = items
+    .map((item, idx) => {
+      const isCrit = item.severity === 'CRITICAL';
+      const badgeBg = isCrit ? '#fee2e2' : '#fef3c7';
+      const badgeFg = isCrit ? '#b91c1c' : '#b45309';
+      const badgeBorder = isCrit ? '#fecaca' : '#fde68a';
+      const rowBg = idx % 2 === 0 ? '#ffffff' : '#f8fafc';
+      return `
+        <tr style="background:${rowBg};">
+          <td style="padding:12px 14px;border-bottom:1px solid #e2e8f0;vertical-align:top;width:96px;">
+            <span style="display:inline-block;padding:3px 8px;border-radius:6px;font-size:11px;font-weight:700;background:${badgeBg};color:${badgeFg};border:1px solid ${badgeBorder};font-family:Arial,sans-serif;">
+              ${item.severity}
+            </span>
+          </td>
+          <td style="padding:12px 14px;border-bottom:1px solid #e2e8f0;vertical-align:top;">
+            <div style="font-size:13px;font-weight:700;color:#0f172a;">${escapeHtml(item.hostName)}</div>
+            <div style="font-size:11px;color:#64748b;font-family:Consolas,monospace;margin-top:2px;">
+              ${escapeHtml(item.hostIp || '-')} &bull; ${escapeHtml(item.metricType)}
+            </div>
+          </td>
+          <td style="padding:12px 14px;border-bottom:1px solid #e2e8f0;vertical-align:top;font-size:13px;color:#334155;line-height:1.45;">
+            ${escapeHtml(item.message)}
+          </td>
+        </tr>`;
+    })
+    .join('');
+
+  return `<!DOCTYPE html>
+<html lang="th">
+<head><meta charset="utf-8" /></head>
+<body style="margin:0;padding:24px 12px;background:#f1f5f9;font-family:'Segoe UI',Tahoma,Arial,sans-serif;color:#0f172a;">
+  <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="max-width:680px;margin:0 auto;background:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #cbd5e1;box-shadow:0 4px 18px rgba(15,23,42,0.08);">
+    <tr>
+      <td style="background:#0f172a;padding:20px 24px;border-bottom:4px solid ${headerAccent};">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+          <tr>
+            <td>
+              <div style="font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:#38bdf8;font-weight:700;">NIMS NOC • Server Resource Monitor</div>
+              <div style="font-size:20px;font-weight:700;color:#ffffff;margin-top:4px;">สรุปแจ้งเตือนสถานะเครื่อง Server (${items.length} รายการ)</div>
+              <div style="font-size:12px;color:#94a3b8;margin-top:4px;">เวลาตรวจพบ: ${escapeHtml(nowThai)}</div>
+            </td>
+            <td align="right" valign="top">
+              <span style="display:inline-block;padding:5px 12px;border-radius:999px;background:${headerAccent};color:#ffffff;font-size:11px;font-weight:700;">${headerLabel}</span>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:16px 24px;background:#f8fafc;border-bottom:1px solid #e2e8f0;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+          <tr>
+            <td width="25%" style="padding:8px;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;text-align:center;">
+              <div style="font-size:11px;color:#64748b;">รายการทั้งหมด</div>
+              <div style="font-size:18px;font-weight:700;color:#0f172a;margin-top:2px;">${items.length}</div>
+            </td>
+            <td width="4%"></td>
+            <td width="22%" style="padding:8px;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;text-align:center;">
+              <div style="font-size:11px;color:#64748b;">จำนวนเครื่อง</div>
+              <div style="font-size:18px;font-weight:700;color:#0284c7;margin-top:2px;">${hostCount}</div>
+            </td>
+            <td width="4%"></td>
+            <td width="22%" style="padding:8px;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;text-align:center;">
+              <div style="font-size:11px;color:#b91c1c;">Critical</div>
+              <div style="font-size:18px;font-weight:700;color:#dc2626;margin-top:2px;">${criticalCount}</div>
+            </td>
+            <td width="4%"></td>
+            <td width="22%" style="padding:8px;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;text-align:center;">
+              <div style="font-size:11px;color:#b45309;">Warning</div>
+              <div style="font-size:18px;font-weight:700;color:#d97706;margin-top:2px;">${warningCount}</div>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:0;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">
+          <thead>
+            <tr style="background:#f1f5f9;">
+              <th align="left" style="padding:10px 14px;font-size:11px;color:#475569;text-transform:uppercase;border-bottom:1px solid #cbd5e1;">ระดับ</th>
+              <th align="left" style="padding:10px 14px;font-size:11px;color:#475569;text-transform:uppercase;border-bottom:1px solid #cbd5e1;">Server / IP / Metric</th>
+              <th align="left" style="padding:10px 14px;font-size:11px;color:#475569;text-transform:uppercase;border-bottom:1px solid #cbd5e1;">รายละเอียด</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:14px 24px;background:#f8fafc;font-size:11px;color:#64748b;text-align:center;">
+        ส่งอัตโนมัติจากระบบ <strong>NIMS Server Monitor</strong> &bull; กรุณาตรวจสอบในหน้าเว็บเมนู <em>มอนิเตอร์ Server / ESXi / VM</em>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+}
+
 export function formatBatchedAlertPayload(items: ServerAlertDispatchInput[]): {
   subject: string;
   fullText: string;
+  html: string;
   highestSeverity: 'WARNING' | 'CRITICAL';
   hostCount: number;
 } {
@@ -226,9 +382,17 @@ export function formatBatchedAlertPayload(items: ServerAlertDispatchInput[]): {
     const badge = item.severity === 'CRITICAL' ? '🔴 [CRITICAL]' : '🟡 [WARNING]';
     const subject = `${badge} ${item.subject}`;
     const fullText = `${subject}\nHost: ${item.hostName}${item.hostIp ? ` (${item.hostIp})` : ''}\nMetric: ${item.metricType}\nDetail: ${item.message}`;
+    const html = buildServerAlertHtml({
+      items,
+      criticalCount: item.severity === 'CRITICAL' ? 1 : 0,
+      warningCount: item.severity === 'WARNING' ? 1 : 0,
+      hostCount: 1,
+      highestSeverity: item.severity,
+    });
     return {
       subject,
       fullText,
+      html,
       highestSeverity: item.severity,
       hostCount: 1,
     };
@@ -257,8 +421,15 @@ export function formatBatchedAlertPayload(items: ServerAlertDispatchInput[]): {
     '----------------------------------------',
     ...lines,
   ].join('\n');
+  const html = buildServerAlertHtml({
+    items,
+    criticalCount,
+    warningCount,
+    hostCount,
+    highestSeverity,
+  });
 
-  return { subject, fullText, highestSeverity, hostCount };
+  return { subject, fullText, html, highestSeverity, hostCount };
 }
 
 export async function flushPendingServerAlerts(): Promise<string[]> {
@@ -274,7 +445,7 @@ export async function flushPendingServerAlerts(): Promise<string[]> {
   const cfg = await prisma.serverMonitorConfig.findUnique({ where: { key: 'default' } });
   if (!cfg) return channelsSent;
 
-  const { subject, fullText, highestSeverity } = formatBatchedAlertPayload(batch);
+  const { subject, fullText, html, highestSeverity } = formatBatchedAlertPayload(batch);
   const primary = batch[0];
   const alertIds = batch.map((b) => b.alertId).filter((id): id is string => Boolean(id));
 
@@ -416,6 +587,7 @@ export async function flushPendingServerAlerts(): Promise<string[]> {
         recipients: cfg.smtpRecipients,
         subject,
         body: fullText,
+        html,
       });
       channelsSent.push('EMAIL');
       await prisma.serverNotificationLog.create({
@@ -500,6 +672,22 @@ export async function sendTestChannelNotification(
         return { ok: false, error: 'SMTP Host, From Email, and Recipients are required' };
       }
       const smtpPass = cfg.smtpPassEnc ? decryptSecret(cfg.smtpPassEnc) : null;
+      const testHtml = buildServerAlertHtml({
+        items: [
+          {
+            severity: 'WARNING',
+            hostName: 'TEST-SERVER-01',
+            hostIp: '192.168.1.10',
+            metricType: 'DISK',
+            subject: 'Test Email Alert Notification',
+            message: 'Drive C: — ทั้งหมด 227.0 GB | ใช้ไป 172.3 GB (75.9%) | ว่างเหลือ 54.7 GB (24.1%)',
+          },
+        ],
+        criticalCount: 0,
+        warningCount: 1,
+        hostCount: 1,
+        highestSeverity: 'WARNING',
+      });
       await sendSmtpEmail({
         host: cfg.smtpHost,
         port: cfg.smtpPort || 587,
@@ -510,6 +698,7 @@ export async function sendTestChannelNotification(
         recipients: cfg.smtpRecipients,
         subject: '[NIMS Server Monitor] Test Email Alert Notification',
         body: sampleText,
+        html: testHtml,
       });
       return { ok: true };
     }

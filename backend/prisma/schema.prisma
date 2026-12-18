@@ -1124,6 +1124,7 @@ model ServerMonitorHost {
   tokenPrefix      String
   tokenHash        String            @unique
   alertMuted       Boolean           @default(false)
+  alertOverridesJson Json?
   isEnabled        Boolean           @default(true)
   pollIntervalSec  Int               @default(60)
   cpuWarnHighSince DateTime?

@@ -291,5 +291,9 @@ describe('Server & ESXi Resource Monitor Collector & Logs API', () => {
     expect(batch.subject).toContain('2 เครื่อง');
     expect(batch.fullText).toContain('1. 🔴 [CRITICAL] WCS-ServerAMW (191.20.110.7) [DISK]');
     expect(batch.fullText).toContain('2. 🟡 [WARNING] SQL-ServerAMW (191.20.110.4) [RAM]');
+    expect(batch.html).toContain('<!DOCTYPE html>');
+    expect(batch.html).toContain('WCS-ServerAMW');
+    expect(batch.html).toContain('SQL-ServerAMW');
+    expect(batch.html).toContain('CRITICAL ALERT');
   });
 });

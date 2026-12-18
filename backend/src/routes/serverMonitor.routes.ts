@@ -152,12 +152,29 @@ const registerHostSchema = z.object({
   pollIntervalSec: z.number().int().min(2).max(3600).default(60),
 });
 
+const alertOverridesSchema = z
+  .object({
+    cpuWarningPct: z.number().int().min(10).max(99).optional().nullable(),
+    cpuWarningDurationMin: z.number().int().min(1).max(240).optional().nullable(),
+    cpuCriticalPct: z.number().int().min(20).max(100).optional().nullable(),
+    cpuCriticalDurationMin: z.number().int().min(1).max(240).optional().nullable(),
+    ramWarningPct: z.number().int().min(10).max(99).optional().nullable(),
+    ramCriticalPct: z.number().int().min(20).max(100).optional().nullable(),
+    diskFreeWarningPct: z.number().int().min(1).max(90).optional().nullable(),
+    diskFreeWarningGb: z.number().int().min(1).max(10000).optional().nullable(),
+    diskFreeCriticalPct: z.number().int().min(1).max(80).optional().nullable(),
+    diskFreeCriticalGb: z.number().int().min(1).max(5000).optional().nullable(),
+  })
+  .nullable()
+  .optional();
+
 const updateHostSchema = z.object({
   platform: z.nativeEnum(ServerPlatform).optional(),
   pollMethod: z.nativeEnum(ServerPollMethod).optional(),
   pollIntervalSec: z.number().int().min(2).max(3600).optional(),
   alertMuted: z.boolean().optional(),
   isEnabled: z.boolean().optional(),
+  alertOverridesJson: alertOverridesSchema,
 });
 
 const updateConfigSchema = z.object({
@@ -565,7 +582,10 @@ router.patch('/hosts/:id', async (req, res, next) => {
       res.status(400).json({ error: 'Invalid host update payload' });
       return;
     }
-    const existing = await prisma.serverMonitorHost.findUnique({ where: { id: getParamId(req) } });
+    const existing = await prisma.serverMonitorHost.findUnique({
+      where: { id: getParamId(req) },
+      include: { device: { select: { id: true, name: true, site: { select: { siteCode: true } } } } },
+    });
     if (!existing) {
       res.status(404).json({ error: 'Server monitor host not found' });
       return;
@@ -576,10 +596,76 @@ router.patch('/hosts/:id', async (req, res, next) => {
       return;
     }
 
+    const updateData: Record<string, unknown> = { ...parsed.data };
+    if ('alertOverridesJson' in parsed.data) {
+      const raw = parsed.data.alertOverridesJson;
+      if (!raw) {
+        updateData.alertOverridesJson = Prisma.JsonNull;
+      } else {
+        const cleaned = Object.fromEntries(
+          Object.entries(raw).filter(([, v]) => typeof v === 'number' && Number.isFinite(v)),
+        );
+        updateData.alertOverridesJson = Object.keys(cleaned).length > 0 ? cleaned : Prisma.JsonNull;
+      }
+    }
+
     const updated = await prisma.serverMonitorHost.update({
       where: { id: existing.id },
-      data: parsed.data,
+      data: updateData,
     });
+
+    const changeParts: string[] = [];
+    if ('alertOverridesJson' in parsed.data) {
+      const prevOv = (existing.alertOverridesJson as Record<string, unknown> | null) || {};
+      const nextOv = (updated.alertOverridesJson as Record<string, unknown> | null) || null;
+      if (!nextOv || Object.keys(nextOv).length === 0) {
+        changeParts.push('รีเซ็ตเกณฑ์เฉพาะเครื่องกลับไปใช้ค่ากลาง');
+      } else {
+        const allKeys = Array.from(new Set([...Object.keys(prevOv), ...Object.keys(nextOv)]));
+        const diffs = allKeys
+          .filter((k) => prevOv[k] !== nextOv[k])
+          .map((k) => `${k}: ${prevOv[k] ?? 'ค่ากลาง'}→${nextOv[k] ?? 'ค่ากลาง'}`);
+        changeParts.push(
+          diffs.length > 0 ? `เกณฑ์เฉพาะเครื่อง (${diffs.join(', ')})` : 'บันทึกเกณฑ์เฉพาะเครื่อง',
+        );
+      }
+    }
+    if ('alertMuted' in parsed.data && parsed.data.alertMuted !== existing.alertMuted) {
+      changeParts.push(updated.alertMuted ? 'ปิดการแจ้งเตือน' : 'เปิดการแจ้งเตือน');
+    }
+    if ('pollIntervalSec' in parsed.data && parsed.data.pollIntervalSec !== existing.pollIntervalSec) {
+      changeParts.push(`รอบดึงข้อมูล: ${existing.pollIntervalSec}s→${updated.pollIntervalSec}s`);
+    }
+
+    await recordAuditLog({
+      req,
+      userId: req.user!.id,
+      username: req.user!.username,
+      action:
+        'alertOverridesJson' in parsed.data
+          ? 'SERVER_MONITOR_HOST_THRESHOLDS_UPDATED'
+          : 'SERVER_MONITOR_HOST_UPDATED',
+      module: 'SERVER_MONITOR',
+      siteId: existing.siteId,
+      siteCode: existing.device?.site?.siteCode,
+      deviceId: existing.deviceId,
+      deviceName: existing.device?.name,
+      result: AuditResult.SUCCESS,
+      details: {
+        reason: changeParts.join(' • ') || 'อัปเดตการตั้งค่าเครื่อง',
+        before: {
+          alertMuted: existing.alertMuted,
+          pollIntervalSec: existing.pollIntervalSec,
+          alertOverridesJson: existing.alertOverridesJson,
+        },
+        after: {
+          alertMuted: updated.alertMuted,
+          pollIntervalSec: updated.pollIntervalSec,
+          alertOverridesJson: updated.alertOverridesJson,
+        },
+      },
+    });
+
     const { tokenHash: _removed, ...safeHost } = updated;
     res.json({ host: safeHost });
   } catch (err) {

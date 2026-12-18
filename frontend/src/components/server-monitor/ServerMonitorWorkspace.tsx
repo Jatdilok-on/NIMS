@@ -62,6 +62,19 @@ interface NicMetric {
   utilPct: number;
 }
 
+interface HostAlertOverrides {
+  cpuWarningPct?: number | null;
+  cpuWarningDurationMin?: number | null;
+  cpuCriticalPct?: number | null;
+  cpuCriticalDurationMin?: number | null;
+  ramWarningPct?: number | null;
+  ramCriticalPct?: number | null;
+  diskFreeWarningPct?: number | null;
+  diskFreeWarningGb?: number | null;
+  diskFreeCriticalPct?: number | null;
+  diskFreeCriticalGb?: number | null;
+}
+
 interface ServerHostItem {
   id: string;
   deviceId: string;
@@ -72,6 +85,7 @@ interface ServerHostItem {
   osVersion: string | null;
   tokenPrefix: string;
   alertMuted: boolean;
+  alertOverridesJson?: HostAlertOverrides | null;
   isEnabled: boolean;
   pollIntervalSec: number;
   lastCpuPct: number | null;
@@ -265,6 +279,9 @@ export function ServerMonitorWorkspace() {
   const [hostPlatformFilter, setHostPlatformFilter] = useState<'ALL' | ServerHostItem['platform']>('ALL');
   const [deleteTargetHost, setDeleteTargetHost] = useState<ServerHostItem | null>(null);
   const [deletingHost, setDeletingHost] = useState(false);
+  const [overrideTargetHost, setOverrideTargetHost] = useState<ServerHostItem | null>(null);
+  const [overrideForm, setOverrideForm] = useState<Record<string, string>>({});
+  const [savingOverrides, setSavingOverrides] = useState(false);
   const [openActionMenuId, setOpenActionMenuId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -672,6 +689,71 @@ export function ServerMonitorWorkspace() {
       await loadAll();
     } catch (err) {
       setErrorMsg(err instanceof ApiError ? err.message : tx('ไม่สามารถเปลี่ยนสถานะแจ้งเตือนได้', 'Failed to toggle alert mute'));
+    }
+  }
+
+  function openOverrideModal(host: ServerHostItem) {
+    const ov = host.alertOverridesJson || {};
+    const keys: (keyof HostAlertOverrides)[] = [
+      'cpuWarningPct',
+      'cpuWarningDurationMin',
+      'cpuCriticalPct',
+      'cpuCriticalDurationMin',
+      'ramWarningPct',
+      'ramCriticalPct',
+      'diskFreeWarningPct',
+      'diskFreeWarningGb',
+      'diskFreeCriticalPct',
+      'diskFreeCriticalGb',
+    ];
+    const nextForm: Record<string, string> = {};
+    for (const k of keys) {
+      const val = ov[k];
+      nextForm[k] = typeof val === 'number' && Number.isFinite(val) ? String(val) : '';
+    }
+    setOverrideForm(nextForm);
+    setOverrideTargetHost(host);
+  }
+
+  async function handleSaveHostOverrides(resetAll = false) {
+    if (!overrideTargetHost) return;
+    setErrorMsg(null);
+    setSavingOverrides(true);
+    try {
+      let payload: HostAlertOverrides | null = null;
+      if (!resetAll) {
+        const cleaned: Record<string, number> = {};
+        for (const [k, raw] of Object.entries(overrideForm)) {
+          const trimmed = raw.trim();
+          if (!trimmed) continue;
+          const num = Number(trimmed);
+          if (Number.isFinite(num)) {
+            cleaned[k] = Math.round(num);
+          }
+        }
+        payload = Object.keys(cleaned).length > 0 ? (cleaned as HostAlertOverrides) : null;
+      }
+      await apiFetch(`/server-monitor/hosts/${overrideTargetHost.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ alertOverridesJson: payload }),
+      });
+      setNoticeMsg(
+        resetAll || !payload
+          ? tx(
+              `รีเซ็ต "${overrideTargetHost.device.name}" กลับไปใช้เกณฑ์กลางแล้ว`,
+              `Reset "${overrideTargetHost.device.name}" to global alert thresholds.`,
+            )
+          : tx(
+              `บันทึกเกณฑ์เฉพาะเครื่อง "${overrideTargetHost.device.name}" แล้ว`,
+              `Saved custom thresholds for "${overrideTargetHost.device.name}".`,
+            ),
+      );
+      setOverrideTargetHost(null);
+      await loadAll();
+    } catch (err) {
+      setErrorMsg(err instanceof ApiError ? err.message : tx('ไม่สามารถบันทึกเกณฑ์เฉพาะเครื่องได้', 'Failed to save host thresholds'));
+    } finally {
+      setSavingOverrides(false);
     }
   }
 
@@ -1471,6 +1553,16 @@ export function ServerMonitorWorkspace() {
               const ram = h.lastRamPct ?? 0;
               const disks = h.lastMetricsJson?.disks || [];
               const nics = h.lastMetricsJson?.nics || [];
+              const ov = h.alertOverridesJson;
+              const hasCustomOverrides = Boolean(ov && Object.values(ov).some((v) => typeof v === 'number'));
+              const effCpuWarn = ov?.cpuWarningPct ?? config?.cpuWarningPct ?? 80;
+              const effCpuCrit = ov?.cpuCriticalPct ?? config?.cpuCriticalPct ?? 95;
+              const effRamWarn = ov?.ramWarningPct ?? config?.ramWarningPct ?? 85;
+              const effRamCrit = ov?.ramCriticalPct ?? config?.ramCriticalPct ?? 95;
+              const effDiskWarnPct = ov?.diskFreeWarningPct ?? config?.diskFreeWarningPct ?? 15;
+              const effDiskWarnGb = ov?.diskFreeWarningGb ?? config?.diskFreeWarningGb ?? 50;
+              const effDiskCritPct = ov?.diskFreeCriticalPct ?? config?.diskFreeCriticalPct ?? 5;
+              const effDiskCritGb = ov?.diskFreeCriticalGb ?? config?.diskFreeCriticalGb ?? 10;
 
               return (
                 <div
@@ -1479,11 +1571,19 @@ export function ServerMonitorWorkspace() {
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-bold text-base">{h.device.name}</span>
                         <span className="text-[11px] px-2 py-0.5 rounded bg-white/5 border border-[var(--nims-border)]">
                           {h.platform}
                         </span>
+                        {hasCustomOverrides && (
+                          <span
+                            title={tx('เครื่องนี้ตั้งเกณฑ์แจ้งเตือนแยกจากค่ากลาง', 'This host uses custom alert thresholds')}
+                            className="text-[11px] px-2 py-0.5 rounded bg-sky-500/15 border border-sky-500/30 text-sky-400 font-semibold"
+                          >
+                            {tx('เกณฑ์เฉพาะเครื่อง', 'Custom Alert')}
+                          </span>
+                        )}
                       </div>
                       <div className="text-xs text-[var(--nims-muted)] mt-0.5 font-mono flex flex-wrap items-center gap-1.5">
                         <span>
@@ -1520,7 +1620,7 @@ export function ServerMonitorWorkspace() {
                       </div>
                       <div className="h-2 rounded-full bg-white/10 overflow-hidden">
                         <div
-                          className={`h-full transition-all duration-300 ${barColorClass(cpu, config?.cpuWarningPct ?? 80, config?.cpuCriticalPct ?? 95)}`}
+                          className={`h-full transition-all duration-300 ${barColorClass(cpu, effCpuWarn, effCpuCrit)}`}
                           style={{ width: `${Math.min(100, cpu)}%` }}
                         />
                       </div>
@@ -1541,7 +1641,7 @@ export function ServerMonitorWorkspace() {
                       </div>
                       <div className="h-2 rounded-full bg-white/10 overflow-hidden">
                         <div
-                          className={`h-full transition-all duration-300 ${barColorClass(ram, config?.ramWarningPct ?? 85, config?.ramCriticalPct ?? 95)}`}
+                          className={`h-full transition-all duration-300 ${barColorClass(ram, effRamWarn, effRamCrit)}`}
                           style={{ width: `${Math.min(100, ram)}%` }}
                         />
                       </div>
@@ -1560,15 +1660,17 @@ export function ServerMonitorWorkspace() {
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         {disks.map((d) => {
                           const usedPct = Math.max(0, 100 - d.freePct);
+                          const isDiskCrit = d.freePct < effDiskCritPct && d.freeGb < effDiskCritGb;
+                          const isDiskWarn = !isDiskCrit && d.freePct < effDiskWarnPct && d.freeGb < effDiskWarnGb;
                           return (
                             <div key={d.mount} className="rounded-xl border border-[var(--nims-border)] bg-[var(--nims-bg)]/45 p-3 space-y-2">
                               <div className="flex items-center justify-between gap-2">
                                 <span className="font-mono font-bold text-xs text-[var(--nims-text)]">{d.mount}</span>
                                 <span
                                   className={`px-2 py-0.5 rounded-md border text-[11px] font-mono font-semibold ${
-                                    d.freePct < 15
+                                    isDiskCrit
                                       ? 'bg-rose-500/15 text-rose-400 border-rose-500/30'
-                                      : d.freePct < 50
+                                      : isDiskWarn
                                         ? 'bg-amber-500/15 text-amber-400 border-amber-500/30'
                                         : 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
                                   }`}
@@ -1578,12 +1680,13 @@ export function ServerMonitorWorkspace() {
                               </div>
                               <div className="h-2 rounded-full bg-slate-200/70 dark:bg-white/10 overflow-hidden">
                                 <div
-                                  className={`h-full rounded-full transition-all duration-300 ${barColorClass(
-                                    d.freePct,
-                                    50,
-                                    15,
-                                    true,
-                                  )}`}
+                                  className={`h-full rounded-full transition-all duration-300 ${
+                                    isDiskCrit
+                                      ? 'bg-gradient-to-r from-rose-500 to-red-400 shadow-[0_0_8px_rgba(244,63,94,0.45)]'
+                                      : isDiskWarn
+                                        ? 'bg-gradient-to-r from-amber-500 to-yellow-400 shadow-[0_0_8px_rgba(245,158,11,0.35)]'
+                                        : 'bg-gradient-to-r from-emerald-500 to-teal-400'
+                                  }`}
                                   style={{ width: `${Math.min(100, usedPct)}%` }}
                                 />
                               </div>
@@ -1746,6 +1849,17 @@ export function ServerMonitorWorkspace() {
                                   )}
                                 </>
                               )}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setOpenActionMenuId(null);
+                                  openOverrideModal(h);
+                                }}
+                                className="w-full text-left px-3 py-2 hover:bg-slate-500/10 flex items-center gap-2 text-[var(--nims-text)] cursor-pointer"
+                              >
+                                <Settings className="w-3.5 h-3.5 shrink-0 text-sky-500" />
+                                <span>{tx('ตั้งเกณฑ์เฉพาะเครื่อง', 'Custom Thresholds', '自定义阈值', '個別しきい値')}</span>
+                              </button>
                               <button
                                 type="button"
                                 onClick={() => {
@@ -2529,6 +2643,102 @@ export function ServerMonitorWorkspace() {
                 <li>For the NIMS server itself, choose <b>NIMS Host (Local)</b> to collect metrics automatically.</li>
               </ol>
             )}
+          </div>
+        </div>
+      )}
+
+      {overrideTargetHost && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => {
+            if (!savingOverrides) setOverrideTargetHost(null);
+          }}
+        >
+          <div
+            className="w-full max-w-xl rounded-2xl border border-[var(--nims-border)] bg-[var(--nims-surface)] shadow-2xl p-5 space-y-4 max-h-[90vh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-sky-500/10 border border-sky-500/30 flex items-center justify-center text-sky-500 shrink-0">
+                  <Settings className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-[var(--nims-text)]">
+                    {tx('ตั้งเกณฑ์แจ้งเตือนเฉพาะเครื่อง', 'Custom Host Alert Thresholds')}
+                  </h3>
+                  <p className="text-xs text-[var(--nims-muted)]">
+                    {overrideTargetHost.device.name} ({overrideTargetHost.device.managementIp || '-'}) —{' '}
+                    {tx('เว้นว่าง = ใช้ค่ากลาง', 'Leave blank = use global default')}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={savingOverrides}
+                onClick={() => setOverrideTargetHost(null)}
+                className="p-1 rounded-lg text-[var(--nims-muted)] hover:text-[var(--nims-text)] hover:bg-slate-500/10 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              {(
+                [
+                  ['cpuWarningPct', tx('CPU Warning (%)', 'CPU Warning (%)'), config?.cpuWarningPct ?? 80],
+                  ['cpuWarningDurationMin', tx('CPU Warning นานเกิน (นาที)', 'CPU Warning Duration (min)'), config?.cpuWarningDurationMin ?? 15],
+                  ['cpuCriticalPct', tx('CPU Critical (%)', 'CPU Critical (%)'), config?.cpuCriticalPct ?? 95],
+                  ['cpuCriticalDurationMin', tx('CPU Critical นานเกิน (นาที)', 'CPU Critical Duration (min)'), config?.cpuCriticalDurationMin ?? 5],
+                  ['ramWarningPct', tx('RAM Warning (%)', 'RAM Warning (%)'), config?.ramWarningPct ?? 85],
+                  ['ramCriticalPct', tx('RAM Critical (%)', 'RAM Critical (%)'), config?.ramCriticalPct ?? 95],
+                  ['diskFreeWarningPct', tx('Disk Free Warning (<%)', 'Disk Free Warning (<%)'), config?.diskFreeWarningPct ?? 15],
+                  ['diskFreeWarningGb', tx('Disk Free Warning (<GB)', 'Disk Free Warning (<GB)'), config?.diskFreeWarningGb ?? 50],
+                  ['diskFreeCriticalPct', tx('Disk Free Critical (<%)', 'Disk Free Critical (<%)'), config?.diskFreeCriticalPct ?? 5],
+                  ['diskFreeCriticalGb', tx('Disk Free Critical (<GB)', 'Disk Free Critical (<GB)'), config?.diskFreeCriticalGb ?? 10],
+                ] as const
+              ).map(([fieldKey, label, globalDefault]) => (
+                <label key={fieldKey} className="space-y-1">
+                  <span className="text-[11px] font-medium text-[var(--nims-muted)] block">{label}</span>
+                  <input
+                    type="number"
+                    value={overrideForm[fieldKey] ?? ''}
+                    placeholder={`${tx('ค่ากลาง', 'Global')}: ${globalDefault}`}
+                    onChange={(e) => setOverrideForm((prev) => ({ ...prev, [fieldKey]: e.target.value }))}
+                    className="w-full px-3 py-2 rounded-xl border border-[var(--nims-border)] bg-[var(--nims-bg)] text-[var(--nims-text)] font-mono text-xs focus:outline-none focus:ring-2 focus:ring-sky-500/40"
+                  />
+                </label>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--nims-border)]">
+              <button
+                type="button"
+                disabled={savingOverrides}
+                onClick={() => void handleSaveHostOverrides(true)}
+                className="px-3 py-2 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400 text-xs font-semibold hover:bg-amber-500/20 cursor-pointer transition"
+              >
+                {tx('รีเซ็ตใช้ค่ากลางทั้งหมด', 'Reset to Global')}
+              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={savingOverrides}
+                  onClick={() => setOverrideTargetHost(null)}
+                  className="px-4 py-2 rounded-xl border border-[var(--nims-border)] bg-[var(--nims-surface)] text-xs font-semibold text-[var(--nims-text)] hover:bg-slate-500/10 cursor-pointer transition"
+                >
+                  {tx('ยกเลิก', 'Cancel', '取消', 'キャンセル')}
+                </button>
+                <button
+                  type="button"
+                  disabled={savingOverrides}
+                  onClick={() => void handleSaveHostOverrides(false)}
+                  className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 disabled:opacity-60 text-white text-xs font-semibold cursor-pointer transition"
+                >
+                  {savingOverrides ? tx('กำลังบันทึก...', 'Saving...') : tx('บันทึกเกณฑ์เครื่องนี้', 'Save Custom')}
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}

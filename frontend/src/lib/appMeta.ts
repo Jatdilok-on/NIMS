@@ -5,7 +5,7 @@
 export const APP_META = {
   name: 'NIMS — Network Infrastructure Management System',
   shortName: 'NIMS NOC',
-  version: 'v1.0.0',
+  version: 'v1.5.0',
   author: 'AUTOMOTIONWORKS',
   license: '© 2026 AUTOMOTIONWORKS. All Rights Reserved.',
 } as const;

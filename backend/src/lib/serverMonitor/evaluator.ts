@@ -104,6 +104,33 @@ async function raiseServerAlert(params: {
   return alert;
 }
 
+function mergeHostThresholds<T extends Record<string, any>>(globalCfg: T, rawOverrides: unknown): T {
+  if (!rawOverrides || typeof rawOverrides !== 'object' || Array.isArray(rawOverrides)) {
+    return globalCfg;
+  }
+  const src = rawOverrides as Record<string, unknown>;
+  const merged = { ...globalCfg } as Record<string, any>;
+  const keys = [
+    'cpuWarningPct',
+    'cpuWarningDurationMin',
+    'cpuCriticalPct',
+    'cpuCriticalDurationMin',
+    'ramWarningPct',
+    'ramCriticalPct',
+    'diskFreeWarningPct',
+    'diskFreeWarningGb',
+    'diskFreeCriticalPct',
+    'diskFreeCriticalGb',
+  ];
+  for (const k of keys) {
+    const val = src[k];
+    if (typeof val === 'number' && Number.isFinite(val)) {
+      merged[k] = val;
+    }
+  }
+  return merged as T;
+}
+
 /**
  * Evaluates CPU (with sustained duration windows), RAM, Disk Free (% and GB), and Network Adapters.
  * Persists a ServerMetricSample and updates ServerMonitorHost.
@@ -115,7 +142,8 @@ export async function evaluateAndStoreHostMetrics(hostId: string, payload: Serve
   });
   if (!host) throw new Error('Server monitor host not found');
 
-  const cfg = await getServerMonitorConfig();
+  const globalCfg = await getServerMonitorConfig();
+  const cfg = mergeHostThresholds(globalCfg, host.alertOverridesJson);
   const now = new Date();
   let healthState: ServerHealthState = 'HEALTHY';
 
@@ -183,7 +211,7 @@ export async function evaluateAndStoreHostMetrics(hostId: string, payload: Serve
       severity: 'CRITICAL',
       metricType: 'RAM',
       title: `RAM Critical (${payload.ramPct.toFixed(1)}%): ${host.device.name}`,
-      message: `Memory usage ${payload.ramUsedGb.toFixed(1)}/${payload.ramTotalGb.toFixed(1)} GB (${payload.ramPct.toFixed(1)}%) exceeded ${cfg.ramCriticalPct}%.`,
+      message: `RAM ทั้งหมด ${payload.ramTotalGb.toFixed(1)} GB | ใช้ไป ${payload.ramUsedGb.toFixed(1)} GB (${payload.ramPct.toFixed(1)}%) | ว่างเหลือ ${Math.max(0, payload.ramTotalGb - payload.ramUsedGb).toFixed(1)} GB (เกณฑ์ >${cfg.ramCriticalPct}%)`,
       currentValue: `${payload.ramPct.toFixed(1)}%`,
       thresholdValue: `>${cfg.ramCriticalPct}%`,
       cooldownHours: cfg.alertCooldownHours,
@@ -199,7 +227,7 @@ export async function evaluateAndStoreHostMetrics(hostId: string, payload: Serve
       severity: 'WARNING',
       metricType: 'RAM',
       title: `RAM Warning (${payload.ramPct.toFixed(1)}%): ${host.device.name}`,
-      message: `Memory usage ${payload.ramUsedGb.toFixed(1)}/${payload.ramTotalGb.toFixed(1)} GB (${payload.ramPct.toFixed(1)}%) exceeded ${cfg.ramWarningPct}%.`,
+      message: `RAM ทั้งหมด ${payload.ramTotalGb.toFixed(1)} GB | ใช้ไป ${payload.ramUsedGb.toFixed(1)} GB (${payload.ramPct.toFixed(1)}%) | ว่างเหลือ ${Math.max(0, payload.ramTotalGb - payload.ramUsedGb).toFixed(1)} GB (เกณฑ์ >${cfg.ramWarningPct}%)`,
       currentValue: `${payload.ramPct.toFixed(1)}%`,
       thresholdValue: `>${cfg.ramWarningPct}%`,
       cooldownHours: cfg.alertCooldownHours,
@@ -207,14 +235,16 @@ export async function evaluateAndStoreHostMetrics(hostId: string, payload: Serve
     });
   }
 
-  // 3. Disk Space Free (<5% or <10GB Critical, <15% or <50GB Warning)
+  // 3. Disk Space Free (<5% and <10GB Critical, <15% and <50GB Warning)
   let minDiskFreePct = 100;
   let minDiskFreeGb = 999999;
   for (const d of payload.disks) {
     if (d.freePct < minDiskFreePct) minDiskFreePct = d.freePct;
     if (d.freeGb < minDiskFreeGb) minDiskFreeGb = d.freeGb;
+    const usedPct = Math.max(0, 100 - d.freePct);
+    const diskDetail = `Drive ${d.mount} — ทั้งหมด ${d.totalGb.toFixed(1)} GB | ใช้ไป ${d.usedGb.toFixed(1)} GB (${usedPct.toFixed(1)}%) | ว่างเหลือ ${d.freeGb.toFixed(1)} GB (${d.freePct.toFixed(1)}%)`;
 
-    if (d.freePct < cfg.diskFreeCriticalPct || d.freeGb < cfg.diskFreeCriticalGb) {
+    if (d.freePct < cfg.diskFreeCriticalPct && d.freeGb < cfg.diskFreeCriticalGb) {
       healthState = 'CRITICAL';
       await raiseServerAlert({
         siteId: host.siteId,
@@ -224,13 +254,13 @@ export async function evaluateAndStoreHostMetrics(hostId: string, payload: Serve
         severity: 'CRITICAL',
         metricType: 'DISK',
         title: `Disk Critical on ${host.device.name} (${d.mount})`,
-        message: `Drive ${d.mount} free space is critically low: ${d.freeGb.toFixed(1)} GB (${d.freePct.toFixed(1)}% free).`,
+        message: diskDetail,
         currentValue: `${d.freeGb.toFixed(1)} GB (${d.freePct.toFixed(1)}%)`,
-        thresholdValue: `<${cfg.diskFreeCriticalPct}% or <${cfg.diskFreeCriticalGb}GB`,
+        thresholdValue: `<${cfg.diskFreeCriticalPct}% and <${cfg.diskFreeCriticalGb}GB`,
         cooldownHours: cfg.alertCooldownHours,
         muted: host.alertMuted,
       });
-    } else if (d.freePct < cfg.diskFreeWarningPct || d.freeGb < cfg.diskFreeWarningGb) {
+    } else if (d.freePct < cfg.diskFreeWarningPct && d.freeGb < cfg.diskFreeWarningGb) {
       if (healthState === 'HEALTHY') healthState = 'WARNING';
       await raiseServerAlert({
         siteId: host.siteId,
@@ -240,9 +270,9 @@ export async function evaluateAndStoreHostMetrics(hostId: string, payload: Serve
         severity: 'WARNING',
         metricType: 'DISK',
         title: `Disk Warning on ${host.device.name} (${d.mount})`,
-        message: `Drive ${d.mount} free space is low: ${d.freeGb.toFixed(1)} GB (${d.freePct.toFixed(1)}% free).`,
+        message: diskDetail,
         currentValue: `${d.freeGb.toFixed(1)} GB (${d.freePct.toFixed(1)}%)`,
-        thresholdValue: `<${cfg.diskFreeWarningPct}% or <${cfg.diskFreeWarningGb}GB`,
+        thresholdValue: `<${cfg.diskFreeWarningPct}% and <${cfg.diskFreeWarningGb}GB`,
         cooldownHours: cfg.alertCooldownHours,
         muted: host.alertMuted,
       });
