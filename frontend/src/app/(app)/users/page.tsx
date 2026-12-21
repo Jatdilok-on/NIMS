@@ -664,6 +664,7 @@ function buildDefaultSitePermission(siteId: string, roleCode: RoleCode): SitePer
     canViewDocuments: true,
     canEditDocuments: !isIpViewer && canEdit,
     canDeleteDocuments: !isIpViewer && isSiteAdmin,
+    canManageAcceptance: !isIpViewer && canEdit,
     canViewCredentials: !isIpViewer && isSiteAdmin,
     canEditCredentials: !isIpViewer && isSiteAdmin,
     canViewMaintenance: true,
@@ -862,6 +863,7 @@ function sanitizePermissionForUi(sp: SitePermission, roleCode?: RoleCode): SiteP
     canEditIpam: readOnly ? false : sp.canEditIpam,
     canEditDocuments: readOnly ? false : sp.canEditDocuments,
     canDeleteDocuments: readOnly ? false : sp.canDeleteDocuments,
+    canManageAcceptance: readOnly ? false : Boolean(sp.canManageAcceptance),
     canViewCredentials: isIpViewer ? false : sp.canViewCredentials,
     canEditCredentials: readOnly ? false : sp.canEditCredentials,
     canEditMaintenance: readOnly ? false : sp.canEditMaintenance,
@@ -887,6 +889,7 @@ function buildPresetSitePermission(
     canViewDocuments: true,
     canEditDocuments: isEng || isFull,
     canDeleteDocuments: isFull,
+    canManageAcceptance: isEng || isFull,
     canViewCredentials: isFull,
     canEditCredentials: isFull,
     canViewMaintenance: true,
@@ -915,6 +918,7 @@ function SitePermissionsModal({
   onSwitchUser: (u: ManagedUser) => void;
   onSaved: (advanceToNextUser?: ManagedUser) => void | Promise<void>;
 }) {
+  const { t } = useI18n();
   const isBulk = mode === 'BULK';
   const primaryUser = !isBulk ? targetUsers[0] : null;
   const singleRole = primaryUser?.role.code;
@@ -935,13 +939,17 @@ function SitePermissionsModal({
   const [copySourceUserId, setCopySourceUserId] = useState('');
   const [statusBanner, setStatusBanner] = useState('');
   const [saving, setSaving] = useState(false);
+  const [activeSiteId, setActiveSiteId] = useState<string>(() => sites[0]?.id || '');
 
   useEffect(() => {
-    setPermsMap(buildInitialMap());
+    const initial = buildInitialMap();
+    setPermsMap(initial);
     setStatusFilter('ALL');
     setStatusBanner('');
     setCopySourceUserId('');
-  }, [buildInitialMap]);
+    const firstAssigned = sites.find((s) => Boolean(initial[s.id]))?.id || sites[0]?.id || '';
+    setActiveSiteId(firstAssigned);
+  }, [buildInitialMap, sites]);
 
   const isIpViewer = !isBulk && singleRole === 'IP_VIEWER';
   const isReadOnlyRole = !isBulk && (singleRole === 'IP_VIEWER' || singleRole === 'VIEWER');
@@ -949,7 +957,8 @@ function SitePermissionsModal({
   const isFlagDisabledForRole = (flag: keyof SitePermission): boolean => {
     if (isBulk) return bulkMode === 'remove';
     if (isIpViewer && (flag === 'canViewCredentials' || flag === 'canEditCredentials')) return true;
-    if (isReadOnlyRole && String(flag).startsWith('canEdit')) return true;
+    if (isReadOnlyRole && (String(flag).startsWith('canEdit') || flag === 'canDeleteDocuments' || flag === 'canManageAcceptance' || flag === 'canManageSite')) return true;
+    if (!isBulk && singleRole !== 'SITE_ADMIN' && singleRole !== 'SUPER_ADMIN' && flag === 'canManageSite') return true;
     return false;
   };
 
@@ -1107,10 +1116,76 @@ function SitePermissionsModal({
     { key: 'canEditIpam', label: 'Edit IPAM' },
     { key: 'canViewDocuments', label: 'View Docs' },
     { key: 'canEditDocuments', label: 'Edit Docs' },
+    { key: 'canDeleteDocuments', label: 'Delete Docs' },
+    { key: 'canManageAcceptance', label: 'Create Docs Project' },
     { key: 'canViewCredentials', label: 'View Creds' },
     { key: 'canEditCredentials', label: 'Edit Creds' },
+    { key: 'canViewMaintenance', label: 'View Maint' },
+    { key: 'canEditMaintenance', label: 'Edit Maint' },
     { key: 'canViewNasMonitor', label: 'View NAS' },
     { key: 'canViewServerMonitor', label: 'View Server' },
+    { key: 'canManageSite', label: 'Manage Site' },
+  ];
+
+  const permissionGroups: Array<{
+    title: string;
+    items: Array<{ key: keyof SitePermission; label: string }>;
+  }> = [
+    {
+      title: 'Inventory',
+      items: [
+        { key: 'canViewInventory', label: 'View' },
+        { key: 'canEditInventory', label: 'Edit' },
+      ],
+    },
+    {
+      title: 'Diagrams',
+      items: [
+        { key: 'canViewDiagram', label: 'View' },
+        { key: 'canEditDiagram', label: 'Edit' },
+      ],
+    },
+    {
+      title: 'IPAM',
+      items: [
+        { key: 'canViewIpam', label: 'View' },
+        { key: 'canEditIpam', label: 'Edit' },
+      ],
+    },
+    {
+      title: 'Documents & Projects',
+      items: [
+        { key: 'canViewDocuments', label: 'View' },
+        { key: 'canEditDocuments', label: 'Upload / Edit' },
+        { key: 'canDeleteDocuments', label: 'Delete' },
+        { key: 'canManageAcceptance', label: 'Create Documents Project' },
+      ],
+    },
+    {
+      title: 'Credentials',
+      items: [
+        { key: 'canViewCredentials', label: 'View' },
+        { key: 'canEditCredentials', label: 'Edit' },
+      ],
+    },
+    {
+      title: 'Maintenance',
+      items: [
+        { key: 'canViewMaintenance', label: 'View' },
+        { key: 'canEditMaintenance', label: 'Edit' },
+      ],
+    },
+    {
+      title: 'Monitors',
+      items: [
+        { key: 'canViewNasMonitor', label: 'NAS Monitor' },
+        { key: 'canViewServerMonitor', label: 'Server Monitor' },
+      ],
+    },
+    {
+      title: 'Site Admin',
+      items: [{ key: 'canManageSite', label: 'Manage Site' }],
+    },
   ];
 
   const currentIdx = primaryUser ? allUsers.findIndex((u) => u.id === primaryUser.id) : -1;
@@ -1388,13 +1463,25 @@ function SitePermissionsModal({
           </div>
         </div>
 
-        {/* Permissions Matrix */}
-        <div className="overflow-auto flex-1 min-h-0 border border-slate-200 dark:border-slate-800 rounded-xl">
-          <table className="w-full text-xs">
-            <thead className="sticky top-0 bg-slate-50 dark:bg-slate-800 z-20 shadow-xs">
-              <tr className="border-b border-slate-200 dark:border-slate-700 text-left">
-                <th className="sticky left-0 bg-slate-50 dark:bg-slate-800 z-30 py-2.5 pl-3 pr-3 min-w-[230px]">
-                  <label className="inline-flex items-center gap-2 cursor-pointer font-semibold">
+        {/* Permissions Master-Detail (No horizontal scroll) */}
+        {(() => {
+          const activeSite = sites.find((s) => s.id === activeSiteId) || filteredSites[0] || sites[0];
+          const activePerm = activeSite ? permsMap[activeSite.id] : undefined;
+          const activeEnabledCount = activePerm
+            ? flagCols.filter((f) => Boolean(activePerm[f.key])).length
+            : 0;
+          const enabledFlags = flagCols.filter((f) => !isFlagDisabledForRole(f.key));
+          const rowAllChecked =
+            Boolean(activePerm) &&
+            enabledFlags.length > 0 &&
+            enabledFlags.every((f) => Boolean(activePerm?.[f.key]));
+
+          return (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 flex-1 min-h-0">
+              {/* Left Pane: Site List */}
+              <div className="lg:col-span-5 flex flex-col min-h-0 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+                <div className="bg-slate-50 dark:bg-slate-800 px-3 py-2.5 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between text-xs font-semibold">
+                  <label className="inline-flex items-center gap-2 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={allShownSelected}
@@ -1402,106 +1489,169 @@ function SitePermissionsModal({
                     />
                     <span>All Shown ({filteredSites.length})</span>
                   </label>
-                </th>
-                {bulkMode !== 'remove' && (
-                  <>
-                    <th className="py-2 px-2 text-center border-r border-slate-200 dark:border-slate-700">
-                      <span className="text-[11px] font-semibold">Row All</span>
-                    </th>
-                    {flagCols.map((f) => {
-                      const colDisabled =
-                        shownAssignedIds.length === 0 || isFlagDisabledForRole(f.key);
-                      const allColChecked =
-                        shownAssignedIds.length > 0 &&
-                        shownAssignedIds.every((id) => Boolean(permsMap[id]?.[f.key]));
+                  <span className="text-[11px] font-normal text-slate-500">{t('users.permClickSiteTip')}</span>
+                </div>
+                <div className="flex-1 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
+                  {filteredSites.length === 0 ? (
+                    <div className="py-8 text-center text-xs text-slate-400">
+                      No sites match the current filter.
+                    </div>
+                  ) : (
+                    filteredSites.map((s) => {
+                      const active = Boolean(permsMap[s.id]);
+                      const isCurrent = activeSite?.id === s.id;
+                      const count = active
+                        ? flagCols.filter((f) => Boolean(permsMap[s.id]?.[f.key])).length
+                        : 0;
                       return (
-                        <th key={String(f.key)} className="py-2 px-2 text-center whitespace-nowrap">
-                          <label className="inline-flex flex-col items-center gap-1 cursor-pointer">
-                            <span>{f.label}</span>
+                        <div
+                          key={s.id}
+                          onClick={() => setActiveSiteId(s.id)}
+                          className={`px-3 py-2.5 flex items-center justify-between gap-2 text-xs cursor-pointer transition-colors ${
+                            isCurrent
+                              ? 'bg-blue-50 dark:bg-blue-950/50 border-l-4 border-l-blue-600'
+                              : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'
+                          } ${active ? '' : 'opacity-65'}`}
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
                             <input
                               type="checkbox"
-                              disabled={colDisabled}
-                              checked={allColChecked}
-                              onChange={(e) =>
-                                toggleColumnForSites(f.key, e.target.checked, shownAssignedIds)
-                              }
-                              title={`Toggle ${f.label} for ${shownAssignedIds.length} shown assigned sites`}
+                              checked={active}
+                              onClick={(e) => e.stopPropagation()}
+                              onChange={(e) => {
+                                toggleSite(s.id, e.target.checked);
+                                setActiveSiteId(s.id);
+                              }}
                             />
-                          </label>
-                        </th>
+                            <span className="font-semibold truncate" title={`${s.siteCode} — ${s.siteName}`}>
+                              {s.siteCode} — {s.siteName}
+                            </span>
+                          </div>
+                          {active ? (
+                            <span className="shrink-0 px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-semibold">
+                              {count}/{flagCols.length}
+                            </span>
+                          ) : (
+                            <span className="shrink-0 text-[10px] text-slate-400">{t('users.permDisabled')}</span>
+                          )}
+                        </div>
                       );
-                    })}
+                    })
+                  )}
+                </div>
+              </div>
+
+              {/* Right Pane: Grouped Permission Cards */}
+              <div className="lg:col-span-7 flex flex-col min-h-0 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+                {!activeSite ? (
+                  <div className="flex-1 flex items-center justify-center text-xs text-slate-400 p-6">
+                    {t('users.permSelectLeft')}
+                  </div>
+                ) : bulkMode === 'remove' ? (
+                  <div className="flex-1 flex items-center justify-center text-xs text-rose-600 dark:text-rose-400 p-6 text-center">
+                    {t('users.permRemoveModeTip')}
+                  </div>
+                ) : (
+                  <>
+                    <div className="bg-slate-50 dark:bg-slate-800 px-3.5 py-2.5 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <div className="min-w-0">
+                        <div className="font-bold text-slate-900 dark:text-white truncate">
+                          {activeSite.siteCode} — {activeSite.siteName}
+                        </div>
+                        <div className="text-[11px] text-slate-500">
+                          {activePerm ? `${t('users.permEnabledCount')} ${activeEnabledCount} / ${flagCols.length}` : t('users.permNotEnabled')}
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {!activePerm ? (
+                          <button
+                            type="button"
+                            onClick={() => toggleSite(activeSite.id, true)}
+                            className="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold cursor-pointer"
+                          >
+                            {t('users.permEnableSiteBtn')}
+                          </button>
+                        ) : (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => toggleAllFlagsForRow(activeSite.id, !rowAllChecked)}
+                              className="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 hover:bg-slate-100 font-semibold cursor-pointer"
+                            >
+                              {rowAllChecked ? t('users.permTurnAllOff') : t('users.permTurnAllOn')}
+                            </button>
+                            {shownAssignedIds.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const src = permsMap[activeSite.id];
+                                  if (!src) return;
+                                  setPermsMap((prev) => {
+                                    const next = { ...prev };
+                                    for (const id of shownAssignedIds) {
+                                      next[id] = { ...src, siteId: id };
+                                    }
+                                    return next;
+                                  });
+                                  setStatusBanner(`${t('users.permCopiedBanner')} (${shownAssignedIds.length})`);
+                                }}
+                                className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold cursor-pointer"
+                                title={t('users.permApplyAllSelected')}
+                              >
+                                {t('users.permApplyAllSelected')} ({shownAssignedIds.length})
+                              </button>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex-1 overflow-y-auto p-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5 content-start">
+                      {permissionGroups.map((grp) => (
+                        <div
+                          key={grp.title}
+                          className={`rounded-xl border border-slate-200 dark:border-slate-800 p-2.5 space-y-2 bg-slate-50/50 dark:bg-slate-900/50 ${
+                            !activePerm ? 'opacity-50' : ''
+                          }`}
+                        >
+                          <div className="text-[11px] font-bold uppercase tracking-wide text-slate-600 dark:text-slate-300">
+                            {grp.title}
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {grp.items.map((item) => {
+                              const disabled = !activePerm || isFlagDisabledForRole(item.key);
+                              const checked = Boolean(activePerm?.[item.key]);
+                              return (
+                                <label
+                                  key={String(item.key)}
+                                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs transition-colors ${
+                                    disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
+                                  } ${
+                                    checked
+                                      ? 'bg-blue-600/10 border-blue-500/40 text-blue-700 dark:text-blue-300 font-semibold'
+                                      : 'bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400'
+                                  }`}
+                                >
+                                  <input
+                                    type="checkbox"
+                                    disabled={disabled}
+                                    checked={checked}
+                                    onChange={() => toggleFlag(activeSite.id, item.key)}
+                                  />
+                                  <span>{item.label}</span>
+                                </label>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   </>
                 )}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {filteredSites.length === 0 ? (
-                <tr>
-                  <td colSpan={12} className="py-8 text-center text-slate-400">
-                    No sites match the current filter.
-                  </td>
-                </tr>
-              ) : (
-                filteredSites.map((s) => {
-                  const active = Boolean(permsMap[s.id]);
-                  const enabledFlags = flagCols.filter((f) => !isFlagDisabledForRole(f.key));
-                  const rowAllChecked =
-                    active &&
-                    enabledFlags.length > 0 &&
-                    enabledFlags.every((f) => Boolean(permsMap[s.id]?.[f.key]));
-
-                  return (
-                    <tr
-                      key={s.id}
-                      className={`hover:bg-blue-50/40 dark:hover:bg-slate-800/50 ${
-                        active ? '' : 'opacity-65'
-                      }`}
-                    >
-                      <td className="sticky left-0 bg-white dark:bg-slate-900 z-10 py-2 pl-3 pr-3 font-semibold whitespace-nowrap">
-                        <label className="flex items-center gap-2 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={active}
-                            onChange={(e) => toggleSite(s.id, e.target.checked)}
-                          />
-                          <span className="truncate max-w-[230px]" title={`${s.siteCode} — ${s.siteName}`}>
-                            {s.siteCode} — {s.siteName}
-                          </span>
-                        </label>
-                      </td>
-                      {bulkMode !== 'remove' && (
-                        <>
-                          <td className="py-2 px-2 text-center border-r border-slate-100 dark:border-slate-800">
-                            <input
-                              type="checkbox"
-                              checked={rowAllChecked}
-                              onChange={(e) => toggleAllFlagsForRow(s.id, e.target.checked)}
-                              title="Toggle all permissions for this site"
-                            />
-                          </td>
-                          {flagCols.map((f) => {
-                            const disabled = !active || isFlagDisabledForRole(f.key);
-                            return (
-                              <td key={String(f.key)} className="py-2 px-2 text-center">
-                                <input
-                                  type="checkbox"
-                                  disabled={disabled}
-                                  checked={Boolean(permsMap[s.id]?.[f.key])}
-                                  onChange={() => toggleFlag(s.id, f.key)}
-                                />
-                              </td>
-                            );
-                          })}
-                        </>
-                      )}
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
+              </div>
+            </div>
+          );
+        })()}
 
         {/* Modal Footer */}
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1">

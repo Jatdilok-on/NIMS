@@ -61,6 +61,7 @@ export interface SitePermission {
   canViewDocuments: boolean;
   canEditDocuments: boolean;
   canDeleteDocuments: boolean;
+  canManageAcceptance?: boolean;
   canViewCredentials: boolean;
   canEditCredentials: boolean;
   canViewMaintenance: boolean;

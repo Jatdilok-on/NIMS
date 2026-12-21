@@ -5,6 +5,7 @@ import { formatThaiDate, formatThaiTimeDate } from '@/lib/dateFormat';
 import {
   Download,
   Eye,
+  FilePlus2,
   FileSpreadsheet,
   FileText,
   Folder,
@@ -12,12 +13,17 @@ import {
   Loader2,
   Pencil,
   Presentation,
+  Printer,
   RefreshCw,
   Search,
   Trash2,
   Upload,
   X,
 } from 'lucide-react';
+import {
+  AcceptanceDocumentModal,
+  AcceptanceDocumentRecord,
+} from './AcceptanceDocumentModal';
 import { apiFetch, apiUploadWithProgress, ApiError, formatBytes } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { ConfirmActionModal } from '@/components/common/ConfirmActionModal';
@@ -547,10 +553,12 @@ export function DocumentsPanel({
   fixedSiteId,
   canEdit = true,
   canDelete = true,
+  canManageAcceptance = true,
 }: {
   fixedSiteId?: string;
   canEdit?: boolean;
   canDelete?: boolean;
+  canManageAcceptance?: boolean;
 }) {
   const { t } = useI18n();
   const [sites, setSites] = useState<Site[]>([]);
@@ -567,6 +575,9 @@ export function DocumentsPanel({
   const [deleteTarget, setDeleteTarget] = useState<DocumentItem | null>(null);
   const [deletingDoc, setDeletingDoc] = useState(false);
   const [deleteDocError, setDeleteDocError] = useState<string | null>(null);
+  const [acceptanceDocs, setAcceptanceDocs] = useState<AcceptanceDocumentRecord[]>([]);
+  const [showAcceptanceModal, setShowAcceptanceModal] = useState(false);
+  const [editingAcceptance, setEditingAcceptance] = useState<AcceptanceDocumentRecord | null>(null);
 
   useEffect(() => {
     apiFetch<{ sites: Site[] }>('/sites')
@@ -583,9 +594,18 @@ export function DocumentsPanel({
     setDocuments(res.documents);
   }, [fixedSiteId, category, search]);
 
+  const loadAcceptanceDocs = useCallback(async () => {
+    const qs = fixedSiteId ? `?siteId=${encodeURIComponent(fixedSiteId)}` : '';
+    const res = await apiFetch<{ acceptanceDocuments: AcceptanceDocumentRecord[] }>(
+      `/documents/acceptance${qs}`,
+    );
+    setAcceptanceDocs(res.acceptanceDocuments || []);
+  }, [fixedSiteId]);
+
   useEffect(() => {
     loadDocuments().catch(() => {});
-  }, [loadDocuments]);
+    loadAcceptanceDocs().catch(() => {});
+  }, [loadDocuments, loadAcceptanceDocs]);
 
   const handleDelete = (doc: DocumentItem) => {
     setDeleteDocError(null);
@@ -642,14 +662,31 @@ export function DocumentsPanel({
           )}
         </div>
 
-        {canEdit && (
-          <button
-            onClick={() => setShowUpload(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer"
-          >
-            <Upload className="h-4 w-4" />
-            {t('docs.uploadBtn')}
-          </button>
+        {(canEdit || canManageAcceptance) && (
+          <div className="flex flex-wrap items-center gap-2">
+            {canManageAcceptance && (
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingAcceptance(null);
+                  setShowAcceptanceModal(true);
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
+              >
+                <FilePlus2 className="h-4 w-4" />
+                Create Documents Project
+              </button>
+            )}
+            {canEdit && (
+              <button
+                onClick={() => setShowUpload(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer"
+              >
+                <Upload className="h-4 w-4" />
+                {t('docs.uploadBtn')}
+              </button>
+            )}
+          </div>
         )}
       </div>
 
@@ -680,6 +717,82 @@ export function DocumentsPanel({
           </button>
         ))}
       </div>
+
+      {/* Acceptance Project Documents */}
+      {acceptanceDocs.length > 0 && (
+        <div className="rounded-xl bg-white dark:bg-slate-900 border border-emerald-500/30 overflow-hidden">
+          <div className="px-4 py-2.5 bg-emerald-50/70 dark:bg-emerald-950/20 border-b border-emerald-500/20 flex items-center justify-between">
+            <div className="flex items-center gap-2 text-xs font-bold text-emerald-800 dark:text-emerald-300">
+              <FilePlus2 className="h-4 w-4" />
+              <span>{t('docs.accSectionTitle')}</span>
+            </div>
+            <span className="text-[11px] font-mono text-emerald-700 dark:text-emerald-400">
+              {acceptanceDocs.length}
+            </span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="bg-slate-50 dark:bg-slate-800/70 text-left uppercase text-slate-500 border-b border-slate-200 dark:border-slate-800">
+                  <th className="px-4 py-2.5">{t('docs.accColTitle')}</th>
+                  {!fixedSiteId && <th className="px-4 py-2.5">{t('docs.colSite')}</th>}
+                  <th className="px-4 py-2.5">{t('docs.accColCustomer')}</th>
+                  <th className="px-4 py-2.5">{t('docs.accColDate')}</th>
+                  <th className="px-4 py-2.5">{t('docs.accColHandover')}</th>
+                  <th className="px-4 py-2.5 text-right">{t('docs.colActions')}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {acceptanceDocs
+                  .filter((a) => !siteFilter || fixedSiteId || a.siteId === siteFilter)
+                  .map((acc) => (
+                    <tr key={acc.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                      <td className="px-4 py-2.5 font-semibold text-slate-900 dark:text-white">
+                        <div>{acc.title}</div>
+                        {acc.documentNo && (
+                          <div className="text-[11px] font-mono text-slate-500">{acc.documentNo}</div>
+                        )}
+                      </td>
+                      {!fixedSiteId && (
+                        <td className="px-4 py-2.5 font-semibold">{acc.site?.siteCode || '-'}</td>
+                      )}
+                      <td className="px-4 py-2.5">{acc.customerName || '-'}</td>
+                      <td className="px-4 py-2.5 font-mono">{acc.acceptanceDate || '-'}</td>
+                      <td className="px-4 py-2.5">{acc.handedOverBy || '-'}</td>
+                      <td className="px-4 py-2.5 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingAcceptance(acc);
+                              setShowAcceptanceModal(true);
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-500/10 text-sky-600 dark:text-sky-400 hover:bg-sky-500/20 font-semibold cursor-pointer"
+                          >
+                            <Printer className="w-3.5 h-3.5" /> {canManageAcceptance ? t('docs.accOpenEditPrint') : t('docs.accViewPrint')}
+                          </button>
+                          {canManageAcceptance && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await apiFetch(`/documents/acceptance/${acc.id}`, { method: 'DELETE' });
+                                loadAcceptanceDocs().catch(() => {});
+                              }}
+                              className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+                              title={t('docs.accDelete')}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       {/* Documents List */}
       <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden">
@@ -956,6 +1069,22 @@ export function DocumentsPanel({
             setShowUpload(false);
             setReplaceDoc(null);
             loadDocuments();
+          }}
+        />
+      )}
+
+      {showAcceptanceModal && (
+        <AcceptanceDocumentModal
+          sites={sites}
+          initialSiteId={fixedSiteId || siteFilter || undefined}
+          editingRecord={editingAcceptance}
+          readOnly={!canManageAcceptance}
+          onSaved={() => {
+            loadAcceptanceDocs().catch(() => {});
+          }}
+          onClose={() => {
+            setShowAcceptanceModal(false);
+            setEditingAcceptance(null);
           }}
         />
       )}

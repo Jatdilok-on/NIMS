@@ -95,6 +95,7 @@ export async function createSystemBackup(options: {
         projects: await prisma.project.findMany(),
         documents: await prisma.document.findMany(),
         documentVersions: await prisma.documentVersion.findMany(),
+        acceptanceDocuments: await prisma.acceptanceDocument.findMany(),
         maintenanceRecords: await prisma.maintenanceRecord.findMany(),
         systemSettings: await prisma.systemSetting.findMany(),
         nasMonitorConfigs: await prisma.nasMonitorConfig.findMany(),
@@ -328,6 +329,7 @@ export async function restoreFromBackupArchive(backupFilePath: string): Promise<
     await prisma.nasMonitorProfile.deleteMany();
     await prisma.nasMonitorConfig.deleteMany();
     await prisma.documentVersion.deleteMany();
+    await prisma.acceptanceDocument.deleteMany();
     await prisma.document.deleteMany();
     await prisma.project.deleteMany();
     await prisma.diagramVersion.deleteMany();
@@ -461,6 +463,10 @@ export async function restoreFromBackupArchive(backupFilePath: string): Promise<
     }
     if (Array.isArray(data.documentVersions) && data.documentVersions.length) {
       await prisma.documentVersion.createMany({ data: data.documentVersions });
+      restoredTables++;
+    }
+    if (Array.isArray(data.acceptanceDocuments) && data.acceptanceDocuments.length) {
+      await prisma.acceptanceDocument.createMany({ data: data.acceptanceDocuments });
       restoredTables++;
     }
     if (Array.isArray(data.maintenanceRecords) && data.maintenanceRecords.length) {

@@ -112,6 +112,7 @@ if not errorlevel 1 goto :task_ready
 schtasks /create /tn "%TASK_NAME%" /tr "wscript.exe \"%BASE_DIR%\bridge-hidden.vbs\"" /sc ONLOGON /f >nul 2>&1
 
 :task_ready
+powershell -NoProfile -ExecutionPolicy Bypass -Command "try { $s = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1); Set-ScheduledTask -TaskName $env:TASK_NAME -Settings $s -ErrorAction Stop | Out-Null } catch {}" >nul 2>&1
 wscript.exe "%BASE_DIR%\bridge-hidden.vbs"
 timeout /t 2 /nobreak >nul
 

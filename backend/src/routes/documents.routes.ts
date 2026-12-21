@@ -225,6 +225,260 @@ router.post('/upload', upload.single('file'), async (req, res, next) => {
   }
 });
 
+const acceptancePayloadSchema = z.object({
+  siteId: z.string().min(1),
+  title: z.string().min(1).max(300),
+  documentNo: z.string().max(120).optional().default(''),
+  customerName: z.string().max(250).optional().default(''),
+  projectOwner: z.string().max(250).optional().default('Auto Motion Works Co.,Ltd.'),
+  acceptanceDate: z.string().max(80).optional().default(''),
+  handedOverBy: z.string().max(150).optional().default(''),
+  proposalRef: z.string().max(200).optional().default(''),
+  payloadJson: z.record(z.string(), z.unknown()),
+});
+
+router.get('/acceptance', async (req, res, next) => {
+  try {
+    const siteId = typeof req.query.siteId === 'string' && req.query.siteId ? req.query.siteId : undefined;
+    const permitted = getPermittedSiteIds(req.user!, 'canViewDocuments');
+    if (siteId && permitted !== null && !permitted.includes(siteId)) {
+      res.status(403).json({ error: 'Access denied' });
+      return;
+    }
+
+    const where: Prisma.AcceptanceDocumentWhereInput = {};
+    if (siteId) where.siteId = siteId;
+    else if (permitted !== null) where.siteId = { in: permitted };
+
+    const items = await prisma.acceptanceDocument.findMany({
+      where,
+      include: {
+        site: { select: { id: true, siteCode: true, siteName: true } },
+      },
+      orderBy: { updatedAt: 'desc' },
+    });
+    res.json({ acceptanceDocuments: items });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/acceptance/site-assets/:siteId', async (req, res, next) => {
+  try {
+    const siteId = String(req.params.siteId || '');
+    if (!hasSitePermission(req.user!, siteId, 'canViewDocuments')) {
+      res.status(403).json({ error: 'Access denied' });
+      return;
+    }
+    const [site, devices, diagrams] = await Promise.all([
+      prisma.site.findUnique({ where: { id: siteId }, select: { id: true, siteCode: true, siteName: true, customerName: true } }),
+      prisma.device.findMany({
+        where: { siteId },
+        select: { id: true, name: true, model: true, managementIp: true, category: true },
+        orderBy: [{ category: 'asc' }, { name: 'asc' }],
+      }),
+      prisma.diagram.findMany({
+        where: { siteId },
+        select: { id: true, title: true, fileFormat: true, updatedAt: true },
+        orderBy: { updatedAt: 'desc' },
+      }),
+    ]);
+    if (!site) {
+      res.status(404).json({ error: 'Site not found' });
+      return;
+    }
+    res.json({ site, devices, diagrams });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/acceptance/:id', async (req, res, next) => {
+  try {
+    const item = await prisma.acceptanceDocument.findUnique({
+      where: { id: String(req.params.id || '') },
+      include: { site: { select: { id: true, siteCode: true, siteName: true } } },
+    });
+    if (!item) {
+      res.status(404).json({ error: 'Acceptance document not found' });
+      return;
+    }
+    if (!hasSitePermission(req.user!, item.siteId, 'canViewDocuments')) {
+      res.status(403).json({ error: 'Access denied' });
+      return;
+    }
+    res.json({ acceptanceDocument: item });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/acceptance', async (req, res, next) => {
+  try {
+    const parsed = acceptancePayloadSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid acceptance document payload', details: parsed.error.flatten() });
+      return;
+    }
+    const data = parsed.data;
+    if (!hasSitePermission(req.user!, data.siteId, 'canManageAcceptance')) {
+      res.status(403).json({ error: 'Permission denied to create acceptance documents in this site' });
+      return;
+    }
+    const site = await prisma.site.findUnique({ where: { id: data.siteId } });
+    if (!site) {
+      res.status(404).json({ error: 'Site not found' });
+      return;
+    }
+    const created = await prisma.acceptanceDocument.create({
+      data: {
+        siteId: data.siteId,
+        title: data.title,
+        documentNo: data.documentNo,
+        customerName: data.customerName,
+        projectOwner: data.projectOwner,
+        acceptanceDate: data.acceptanceDate,
+        handedOverBy: data.handedOverBy,
+        proposalRef: data.proposalRef,
+        payloadJson: data.payloadJson as Prisma.InputJsonValue,
+        createdById: req.user!.id,
+        createdByName: req.user!.fullName || req.user!.username,
+      },
+      include: { site: { select: { id: true, siteCode: true, siteName: true } } },
+    });
+
+    const pj = (data.payloadJson || {}) as Record<string, unknown>;
+    const topicsCount = Array.isArray(pj.topics) ? pj.topics.length : 0;
+    const photosCount = Array.isArray(pj.photoEntries) ? pj.photoEntries.length : 0;
+    const ipRowsCount = Array.isArray(pj.ipRows) ? pj.ipRows.length : 0;
+
+    await recordAuditLog({
+      req,
+      userId: req.user!.id,
+      username: req.user!.username,
+      action: 'CREATE_ACCEPTANCE_DOCUMENT',
+      module: 'DOCUMENT',
+      siteId: site.id,
+      siteCode: site.siteCode,
+      details: {
+        acceptanceId: created.id,
+        documentNo: created.documentNo || undefined,
+        customerName: created.customerName || undefined,
+        reason: `สร้าง Create Documents Project: ${created.title}${created.documentNo ? ` (${created.documentNo})` : ''} [${topicsCount} หัวข้อ, ${photosCount} รูป, ${ipRowsCount} IP]`,
+      },
+    });
+
+    res.status(201).json({ acceptanceDocument: created });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.put('/acceptance/:id', async (req, res, next) => {
+  try {
+    const existing = await prisma.acceptanceDocument.findUnique({
+      where: { id: String(req.params.id || '') },
+      include: { site: { select: { id: true, siteCode: true } } },
+    });
+    if (!existing) {
+      res.status(404).json({ error: 'Acceptance document not found' });
+      return;
+    }
+    if (!hasSitePermission(req.user!, existing.siteId, 'canManageAcceptance')) {
+      res.status(403).json({ error: 'Permission denied to edit acceptance documents in this site' });
+      return;
+    }
+    const parsed = acceptancePayloadSchema.partial().safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid acceptance document update payload' });
+      return;
+    }
+    const d = parsed.data;
+    const updated = await prisma.acceptanceDocument.update({
+      where: { id: existing.id },
+      data: {
+        ...(d.title !== undefined ? { title: d.title } : {}),
+        ...(d.documentNo !== undefined ? { documentNo: d.documentNo } : {}),
+        ...(d.customerName !== undefined ? { customerName: d.customerName } : {}),
+        ...(d.projectOwner !== undefined ? { projectOwner: d.projectOwner } : {}),
+        ...(d.acceptanceDate !== undefined ? { acceptanceDate: d.acceptanceDate } : {}),
+        ...(d.handedOverBy !== undefined ? { handedOverBy: d.handedOverBy } : {}),
+        ...(d.proposalRef !== undefined ? { proposalRef: d.proposalRef } : {}),
+        ...(d.payloadJson !== undefined ? { payloadJson: d.payloadJson as Prisma.InputJsonValue } : {}),
+      },
+      include: { site: { select: { id: true, siteCode: true, siteName: true } } },
+    });
+
+    const pj = (updated.payloadJson || {}) as Record<string, unknown>;
+    const topicsCount = Array.isArray(pj.topics) ? pj.topics.length : 0;
+    const photosCount = Array.isArray(pj.photoEntries) ? pj.photoEntries.length : 0;
+    const ipRowsCount = Array.isArray(pj.ipRows) ? pj.ipRows.length : 0;
+    const changedFields: string[] = [];
+    if (d.title !== undefined && d.title !== existing.title) changedFields.push('ชื่องาน');
+    if (d.documentNo !== undefined && d.documentNo !== existing.documentNo) changedFields.push('เลขที่เอกสาร');
+    if (d.customerName !== undefined && d.customerName !== existing.customerName) changedFields.push('ลูกค้า');
+    if (d.acceptanceDate !== undefined && d.acceptanceDate !== existing.acceptanceDate) changedFields.push('วันที่');
+    if (d.payloadJson !== undefined) changedFields.push(`เนื้อหา (${topicsCount} หัวข้อ, ${photosCount} รูป, ${ipRowsCount} IP)`);
+
+    await recordAuditLog({
+      req,
+      userId: req.user!.id,
+      username: req.user!.username,
+      action: 'UPDATE_ACCEPTANCE_DOCUMENT',
+      module: 'DOCUMENT',
+      siteId: existing.siteId,
+      siteCode: existing.site.siteCode,
+      details: {
+        acceptanceId: updated.id,
+        documentNo: updated.documentNo || undefined,
+        changedFields,
+        reason: `แก้ไข Create Documents Project: ${updated.title}${changedFields.length > 0 ? ` — ${changedFields.join(', ')}` : ''}`,
+      },
+    });
+
+    res.json({ acceptanceDocument: updated });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.delete('/acceptance/:id', async (req, res, next) => {
+  try {
+    const existing = await prisma.acceptanceDocument.findUnique({
+      where: { id: String(req.params.id || '') },
+      include: { site: { select: { id: true, siteCode: true } } },
+    });
+    if (!existing) {
+      res.status(404).json({ error: 'Acceptance document not found' });
+      return;
+    }
+    if (!hasSitePermission(req.user!, existing.siteId, 'canManageAcceptance')) {
+      res.status(403).json({ error: 'Permission denied to delete acceptance documents in this site' });
+      return;
+    }
+    await prisma.acceptanceDocument.delete({ where: { id: existing.id } });
+
+    await recordAuditLog({
+      req,
+      userId: req.user!.id,
+      username: req.user!.username,
+      action: 'DELETE_ACCEPTANCE_DOCUMENT',
+      module: 'DOCUMENT',
+      siteId: existing.siteId,
+      siteCode: existing.site.siteCode,
+      details: {
+        acceptanceId: existing.id,
+        documentNo: existing.documentNo || undefined,
+        reason: `ลบ Create Documents Project: ${existing.title}${existing.documentNo ? ` (${existing.documentNo})` : ''}`,
+      },
+    });
+
+    res.json({ deleted: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.post('/:id/replace', upload.single('file'), async (req, res, next) => {
   try {
     if (!req.file) {

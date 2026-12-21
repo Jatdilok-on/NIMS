@@ -13,6 +13,7 @@ export type SitePermissionFlag =
   | 'canViewDocuments'
   | 'canEditDocuments'
   | 'canDeleteDocuments'
+  | 'canManageAcceptance'
   | 'canViewCredentials'
   | 'canEditCredentials'
   | 'canViewMaintenance'

@@ -38,6 +38,7 @@ function makeUser(
         canViewDocuments: true,
         canEditDocuments: true,
         canDeleteDocuments: true,
+        canManageAcceptance: true,
         canViewCredentials: true,
         canEditCredentials: true,
         canViewMaintenance: true,

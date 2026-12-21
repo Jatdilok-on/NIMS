@@ -16,6 +16,10 @@ export default function DocumentsPage() {
     user?.roleCode === 'SUPER_ADMIN' ||
     ((user?.roleCode === 'SITE_ADMIN' || user?.roleCode === 'NETWORK_ENGINEER') &&
       Boolean(user?.sitePermissions?.some((p) => p.canDeleteDocuments)));
+  const canManageAcceptance =
+    user?.roleCode === 'SUPER_ADMIN' ||
+    ((user?.roleCode === 'SITE_ADMIN' || user?.roleCode === 'NETWORK_ENGINEER') &&
+      Boolean(user?.sitePermissions?.some((p) => p.canManageAcceptance)));
 
   return (
     <div className="space-y-4">
@@ -25,7 +29,7 @@ export default function DocumentsPage() {
           {t('docs.subtitle')}
         </p>
       </div>
-      <DocumentsPanel canEdit={canEdit} canDelete={canDelete} />
+      <DocumentsPanel canEdit={canEdit} canDelete={canDelete} canManageAcceptance={canManageAcceptance} />
     </div>
   );
 }

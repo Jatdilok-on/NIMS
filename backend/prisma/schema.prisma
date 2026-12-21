@@ -240,6 +240,7 @@ model UserSitePermission {
   canViewDocuments   Boolean  @default(true)
   canEditDocuments   Boolean  @default(false)
   canDeleteDocuments Boolean  @default(false)
+  canManageAcceptance Boolean @default(false)
   canViewCredentials Boolean  @default(false)
   canEditCredentials Boolean  @default(false)
   canViewMaintenance   Boolean  @default(true)
@@ -284,8 +285,9 @@ model Site {
   ipAddresses        IpAddress[]
   credentials        Credential[]
   diagrams           Diagram[]
-  documents          Document[]
-  projects           Project[]
+  documents           Document[]
+  acceptanceDocuments AcceptanceDocument[]
+  projects            Project[]
   maintenanceRecords MaintenanceRecord[]
   siteAgents         SiteAgent[]
   auditLogs          AuditLog[]
@@ -685,6 +687,28 @@ model Document {
   @@index([siteId, category])
   @@index([documentName])
   @@map("documents")
+}
+
+model AcceptanceDocument {
+  id             String   @id @default(auto()) @map("_id") @db.ObjectId
+  siteId         String   @db.ObjectId
+  title          String
+  documentNo     String   @default("")
+  customerName   String   @default("")
+  projectOwner   String   @default("Auto Motion Works Co.,Ltd.")
+  acceptanceDate String   @default("")
+  handedOverBy   String   @default("")
+  proposalRef    String   @default("")
+  payloadJson    Json
+  createdById    String?  @db.ObjectId
+  createdByName  String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  site Site @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  @@index([siteId, updatedAt])
+  @@map("acceptance_documents")
 }
 
 model DocumentVersion {
