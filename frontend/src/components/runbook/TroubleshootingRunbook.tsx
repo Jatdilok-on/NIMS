@@ -183,11 +183,12 @@ export function TroubleshootingRunbook() {
   const [diagramFailedIdx, setDiagramFailedIdx] = useState<number | null>(null);
   const [showAdvancedBasics, setShowAdvancedBasics] = useState(false);
   const [selectedAsrsPoint, setSelectedAsrsPoint] = useState<string | null>(null);
-  const [asrsFlowPreset, setAsrsFlowPreset] = useState<'SRM' | 'SHU' | 'AMR_RGV' | 'CVY_LIFT'>('SRM');
+  const [asrsFlowPreset, setAsrsFlowPreset] = useState<'SRM' | 'AMR' | 'RGV' | 'SHU' | 'CVY_LIFT'>('SRM');
 
   useEffect(() => {
     if (selectedGuideId === 'SHU') setAsrsFlowPreset('SHU');
-    else if (selectedGuideId === 'AMR' || selectedGuideId === 'RGV') setAsrsFlowPreset('AMR_RGV');
+    else if (selectedGuideId === 'AMR') setAsrsFlowPreset('AMR');
+    else if (selectedGuideId === 'RGV') setAsrsFlowPreset('RGV');
     else if (selectedGuideId === 'PLC_MAIN') setAsrsFlowPreset('CVY_LIFT');
     else setAsrsFlowPreset('SRM');
   }, [selectedGuideId]);
@@ -655,7 +656,8 @@ export function TroubleshootingRunbook() {
             {(() => {
               const isShuttle = asrsFlowPreset === 'SHU';
               const isCvyLift = asrsFlowPreset === 'CVY_LIFT';
-              const isAmrRgv = asrsFlowPreset === 'AMR_RGV';
+              const isAmr = asrsFlowPreset === 'AMR';
+              const isRgv = asrsFlowPreset === 'RGV';
 
               const points = [
                 {
@@ -747,20 +749,25 @@ export function TroubleshootingRunbook() {
                             ? isTh
                               ? 'โหมด SHU (Shuttle): Switch วิ่งตรงไปหา AP → Edge AP → Shuttle (ไม่มี Main PLC)'
                               : 'SHU Mode: Switch → AP → Edge AP → Shuttle (No Main PLC)'
-                            : isAmrRgv
+                            : isAmr
                               ? isTh
-                                ? 'โหมด AMR / RGV: รถวิ่งรับ Wi-Fi ผ่าน AP หลายจุดในโซน'
-                                : 'AMR / RGV Mode: Roams across Zone APs'
-                              : isTh
-                                ? 'โหมด SRM: ไล่เช็กเรียงจาก 1 → 6 (จำแค่ 6 จุดนี้พอ!)'
-                                : 'SRM Mode: Follow checkpoints 1 → 6'}
+                                ? 'โหมด AMR (AGV): รถวิ่งตามบาร์โค้ดบนพื้น รับ Wi-Fi ผ่าน AP หลายจุดในโซน'
+                                : 'AMR (AGV) Mode: Barcode-guided AGV roaming across Zone APs'
+                              : isRgv
+                                ? isTh
+                                  ? 'โหมด RGV: รถวิ่งบนราง Dual-Rail รับ Wi-Fi ผ่าน AP หลายจุดตามแนวราง'
+                                  : 'RGV Mode: Dual-rail transfer vehicle roaming across Zone APs'
+                                : isTh
+                                  ? 'โหมด SRM: ไล่เช็กเรียงจาก 1 → 6 (จำแค่ 6 จุดนี้พอ!)'
+                                  : 'SRM Mode: Follow checkpoints 1 → 6'}
                       </div>
                     </div>
 
                     <div className="flex flex-wrap gap-1 text-[11px] print:hidden">
                       {[
                         { id: 'SRM' as const, label: 'SRM', guide: 'SRM' },
-                        { id: 'AMR_RGV' as const, label: 'AMR / RGV', guide: 'AMR' },
+                        { id: 'AMR' as const, label: 'AMR (AGV)', guide: 'AMR' },
+                        { id: 'RGV' as const, label: 'RGV', guide: 'RGV' },
                         { id: 'SHU' as const, label: 'SHU (Shuttle)', guide: 'SHU' },
                         { id: 'CVY_LIFT' as const, label: 'CVY / Lift (LAN ตรง)', guide: 'PLC_MAIN' },
                       ].map((preset) => (

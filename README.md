@@ -36,9 +36,10 @@
 
 - **เอกสารโครงการ (Project Documents) และประวัติบำรุงรักษา (Maintenance History)**
   - จัดเก็บเอกสารแยกหมวดหมู่ มีระบบอัปเดตเวอร์ชันและดาวน์โหลดย้อนหลัง รวมถึงบันทึกประวัติงานซ่อมบำรุง/อัปเกรดเฟิร์มแวร์
+  - **Create Documents Project (`Acceptance Form`):** สร้าง/แก้ไข/พิมพ์ใบตรวจรับงานโครงการ (A4 Portrait) รองรับหัวข้อหลัก-ข้อย่อยซ้อน (`1.1.1`), แนบ/วางรูป `Ctrl+V` + วาดกรอบ, ดึง IP จาก Site พร้อมเพิ่มคอลัมน์เอง (`S/N`, `Location`), ใส่โลโก้และลายเซ็น, บันทึก **Audit Log** ทุกการแก้ไข, และควบคุมสิทธิ์ราย Site ด้วย `canManageAcceptance` (ถ้าไม่มีสิทธิ์จะดูและปริ้น A4 ได้อย่างเดียว) ([docs/ACCEPTANCE_FORM.md](docs/ACCEPTANCE_FORM.md))
 
 - **ระบบผู้ใช้งาน, สิทธิ์ (RBAC), สถานะออนไลน์เรียลไทม์, ความปลอดภัย และ Audit / API Logs**
-  - รองรับ Role 5 ระดับ: `SUPER_ADMIN`, `SITE_ADMIN`, `NETWORK_ENGINEER`, `VIEWER`, `IP_VIEWER` พร้อมกำหนดสิทธิ์ราย Site และรายโมดูล (รวมสิทธิ์ **`View NAS`** สำหรับหน้าตรวจสอบ Backup NAS และ **`View Server`** สำหรับหน้ามอนิเตอร์ Server / ESXi / VM) รองรับ Bulk Assign และการบังคับสิทธิ์ฝั่ง UI + API
+  - รองรับ Role 5 ระดับ: `SUPER_ADMIN`, `SITE_ADMIN`, `NETWORK_ENGINEER`, `VIEWER`, `IP_VIEWER` พร้อมกำหนดสิทธิ์ราย Site แบบ **2 ฝั่ง (Master-Detail)** ไม่ต้องเลื่อนตารางแนวนอน ครอบคลุมทุกโมดูล (รวม **`Create Documents Project`**, **`View NAS`**, และ **`View Server`**) รองรับ Bulk Assign และการบังคับสิทธิ์ฝั่ง UI + API
   - **Searchable Dropdown & Filter ทั้งระบบ (`SearchableSelect`):** ช่องเลือก Site, อุปกรณ์, Role, สถานะ และตัวกรองทุกโมดูลรองรับการพิมพ์ค้นหาแบบ Real-time พร้อมตัวนับจำนวนรายการและปุ่มล้างค่า
   - **Realtime User Presence (`/users`):** แสดงสถานะผู้ใช้กำลังใช้งาน **`ONLINE` (ไฟเขียวกระพริบ)** / **`OFFLINE`** แบบเรียลไทม์ พร้อมจำนวน Session ที่เปิดอยู่, เวลาใช้งานล่าสุด และ IP ล่าสุด
   - **Audit Logs แยกหมวด & API Traffic Monitor (`/audit-logs`):** จำแนกหมวดหมู่ Log (เข้าสู่ระบบ/สิทธิ์, สถานะอุปกรณ์ `ONLINE ↔ OFFLINE`, อุปกรณ์/IPAM/ผัง, รหัสผ่าน/เอกสาร/ซ่อมบำรุง, ผู้ใช้/ระบบ), กรองแยกตาม Site พร้อมสรุปรายละเอียด และแท็บ **API Traffic Logs** สำหรับ `SUPER_ADMIN` ดูการเรียก API แบบเรียลไทม์
@@ -76,7 +77,7 @@
   - รองรับ **ลบ Backup ย้อนหลังรายไฟล์**, **ตั้ง Retention Policy (`backupRetentionCount` / `auditRetentionDays`) + กด Prune เคลียร์อัตโนมัติ**, และแสดงสถานะ **MongoDB Replica Set (`rs0`)**, พื้นที่ใช้งานจริง และพื้นที่ว่างดิสก์ (`Disk Free Space`) แบบเรียลไทม์
 
 - **คู่มือเช็กอุปกรณ์หน้างาน 1 ขั้นตอน (IT Service Runbook `/runbook`)**
-  - ปรับเป็น **6 จุดหลัก ASRS** (`WMS → WCS → Switch / Main PLC → AP → Edge AP → Edge PLC`) พร้อมคลิกซิงก์ 2 ทางกับ **ผังลำดับการเช็ก** และ **ภาพจำลอง 3D Canvas / 2D SVG** (แสดง AP 3 ตัว + คลื่น Wi-Fi + แสงเงา Isometric Neon Glow)
+  - ปรับเป็น **6 จุดหลัก ASRS** (`WMS → WCS → Switch / Main PLC → AP → Edge AP → Edge PLC`) แยกปุ่ม **`SRM`**, **`AMR (AGV)`**, **`RGV`**, **`SHU (Shuttle)`**, **`CVY / Lift (LAN ตรง)`** ชัดเจน พร้อมคลิกซิงก์ 2 ทางกับ **ผังลำดับการเช็ก** และ **ภาพจำลอง 3D Warehouse (`Three.js`) / 2D SVG** (แสดง AP 3 ตัว + คลื่น Wi-Fi Roaming + โมเดลรถ/ราง/บาร์โค้ดแยกตามอุปกรณ์)
   - ดึง **IP จริงทุกเครื่องใน Site** พร้อมตัวเลขรวม, ปุ่มคัดลอกคำสั่ง Ping และกางดู **ผังเครือข่าย (Diagrams)** แบบ Inline ได้ทันที (รองรับทั้ง `Web Editor` Read-Only, `PDF`, `VSDX`, `DRAWIO`, และรูปภาพ)
 
 - **การจัดการคลังอุปกรณ์แบบกลุ่ม, แจ้งเตือน & Hybrid Login**
@@ -96,7 +97,7 @@
   - `deploy-windows-server.ps1` — ติดตั้งและสร้าง Windows Scheduled Task `"NIMS Production Server"` สำหรับ Production
   - `harden-windows-lan.ps1` / `harden-lan.bat` — ตั้งค่า Firewall/NTFS ACL/TLS/CORS สำหรับ LAN Production และรองรับ Proxy (`Caddyfile.lan.example`)
 - `start-nims.ps1` / `start-nims.bat` — สคริปต์เปิดใช้งานด่วนบน Windows
-- `docs/` — เอกสารเพิ่มเติม: [PRESENTATION_FLOW.md](docs/PRESENTATION_FLOW.md) *(ผังสถาปัตยกรรม, Flow การทำงาน & Capacity สำหรับนำเสนอ)*, [ARCHITECTURE.md](docs/ARCHITECTURE.md), [INSTALLATION.md](docs/INSTALLATION.md), [BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md), [API.md](docs/API.md)
+- `docs/` — เอกสารเพิ่มเติม: [ACCEPTANCE_FORM.md](docs/ACCEPTANCE_FORM.md) *(คู่มือ Create Documents Project & Acceptance Form)*, [PRESENTATION_FLOW.md](docs/PRESENTATION_FLOW.md) *(ผังสถาปัตยกรรม, Flow การทำงาน & Capacity สำหรับนำเสนอ)*, [ARCHITECTURE.md](docs/ARCHITECTURE.md), [INSTALLATION.md](docs/INSTALLATION.md), [BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md), [API.md](docs/API.md)
 - `docker-compose.yml` — สำหรับรันด้วย Docker Compose (MongoDB 7 + Backend + Frontend)
 - `.env.example` — เทมเพลตการตั้งค่า Environment
 

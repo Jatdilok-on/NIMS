@@ -77,6 +77,9 @@ Base URL: `/api` (เรียกผ่าน Next.js proxy `/api/*` หรื�
 - `POST /api/documents/:id/replace` — อัปเดตเวอร์ชันใหม่ (`document_versions`)
 - `GET /api/documents/:id/download?version=&inline=1` — ดาวน์โหลดหรือพรีวิวบนเบราว์เซอร์
 - `DELETE /api/documents/:id`
+- `GET /api/documents/acceptance?siteId=` / `GET /api/documents/acceptance/:id` — รายการและรายละเอียดเอกสารตรวจรับงานโครงการ
+- `GET /api/documents/acceptance/site-assets/:siteId` — ดึงรายการอุปกรณ์/IP ของ Site เข้าตาราง IP Address List
+- `POST /api/documents/acceptance` / `PUT /api/documents/acceptance/:id` / `DELETE /api/documents/acceptance/:id` (ตรวจสิทธิ์ `canManageAcceptance` + บันทึก Audit Log)
 
 ### มอนิเตอร์ Server / ESXi / VM (`/api/server-monitor`)
 - `POST /api/server-monitor/ingest` — ช่องทางรับ Telemetry จาก Agent (`Bearer nims_srv_...` หรือ `x-agent-token`)

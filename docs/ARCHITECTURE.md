@@ -76,6 +76,6 @@ Role `IP_VIEWER` จะถูกบล็อกระดับ Backend API (`403
 - **Device Inventory (Supertype + Subtypes)**: `device_types`, `devices`, `switches`, `access_points`, `ap_clients`, `controllers`, `servers`
 - **IPAM**: `vlans`, `subnets`, `ip_addresses`
 - **Access Vault**: `credentials`, `access_instructions`
-- **Diagrams & Documents**: `diagrams`, `diagram_versions`, `documents`, `document_versions`
+- **Diagrams & Documents**: `diagrams`, `diagram_versions`, `documents`, `document_versions`, `acceptance_documents`
 - **Server & NAS Monitoring**: `server_monitor_hosts`, `server_telemetry_samples`, `server_monitor_alerts`, `server_monitor_configs`, `nas_monitor_profiles`, `nas_backup_jobs`, `nas_storage_snapshots`, `nas_integrity_runs`
 - **Governance & Operations**: `audit_logs`, `api_traffic_logs`, `backup_jobs`, `system_settings`
