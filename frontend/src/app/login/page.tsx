@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AlertCircle, ArrowRight, Eye, EyeOff, Loader2, Lock, User } from 'lucide-react';
 import { LoginHeroEmblem } from '@/components/icons/TechIcons';
+import { WarehouseNetworkBg } from '@/components/login/WarehouseNetworkBg';
 import { apiFetch, ApiError } from '@/lib/api';
 import { APP_META } from '@/lib/appMeta';
 import { useAuth } from '@/lib/auth-context';
@@ -47,7 +48,7 @@ export default function LoginPage() {
 
   return (
     <div
-      className="min-h-screen flex flex-col items-center justify-center p-4 sm:p-6 relative overflow-hidden select-none"
+      className="min-h-[100dvh] flex flex-col items-center justify-center p-4 sm:p-6 relative overflow-hidden"
       style={{
         background:
           'radial-gradient(ellipse 80% 60% at 50% 0%, color-mix(in srgb, var(--nims-secondary) 28%, #071329) 0%, #040917 55%, #02050d 100%)',
@@ -66,45 +67,23 @@ export default function LoginPage() {
         }}
       />
 
-      {/* Ambient futuristic aura orbs */}
+      {/* Ambient futuristic aura orbs (desktop only to keep iOS Safari 60fps smooth) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -top-40 left-1/2 -translate-x-1/2 h-[30rem] w-[42rem] rounded-full blur-[120px] opacity-30"
+        className="hidden md:block pointer-events-none absolute -top-40 left-1/2 -translate-x-1/2 h-[30rem] w-[42rem] rounded-full blur-3xl opacity-25"
         style={{ background: 'linear-gradient(90deg, var(--nims-secondary), #06b6d4)' }}
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -bottom-44 -left-32 h-[26rem] w-[26rem] rounded-full blur-[110px] opacity-20 bg-indigo-500"
+        className="hidden md:block pointer-events-none absolute -bottom-44 -left-32 h-[26rem] w-[26rem] rounded-full blur-3xl opacity-20 bg-indigo-500"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -bottom-44 -right-32 h-[26rem] w-[26rem] rounded-full blur-[110px] opacity-20 bg-cyan-400"
+        className="hidden md:block pointer-events-none absolute -bottom-44 -right-32 h-[26rem] w-[26rem] rounded-full blur-3xl opacity-20 bg-cyan-400"
       />
 
-      {/* Faint decorative network topology lines */}
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 1200 800"
-        fill="none"
-        className="pointer-events-none absolute inset-0 w-full h-full opacity-[0.12]"
-      >
-        <path
-          d="M120 180 L340 280 L520 140 L760 240 L1040 160"
-          stroke="#38bdf8"
-          strokeWidth="1"
-          strokeDasharray="4 6"
-        />
-        <path
-          d="M160 640 L410 540 L680 650 L980 520 L1110 620"
-          stroke="#22d3ee"
-          strokeWidth="1"
-          strokeDasharray="4 6"
-        />
-        <circle cx="340" cy="280" r="3" fill="#38bdf8" />
-        <circle cx="760" cy="240" r="3" fill="#22d3ee" />
-        <circle cx="410" cy="540" r="3" fill="#38bdf8" />
-        <circle cx="980" cy="520" r="3" fill="#22d3ee" />
-      </svg>
+      {/* Animated Network Warehouse Background (AGV/RGV + AP Wi-Fi + Core Switch) */}
+      <WarehouseNetworkBg />
 
       {/* Theme & Language Floating Controls */}
       <div className="fixed top-4 right-4 z-40">
@@ -113,7 +92,7 @@ export default function LoginPage() {
 
       {/* Futuristic Luminous Glass Card */}
       <div className="relative z-10 w-full max-w-[410px] p-[1px] rounded-[28px] bg-gradient-to-b from-sky-400/50 via-blue-500/20 to-cyan-400/35 shadow-[0_32px_90px_-18px_rgba(2,6,23,0.92),0_0_50px_-15px_var(--nims-glow)]">
-        <div className="relative rounded-[27px] bg-[#071124]/88 backdrop-blur-2xl text-slate-100 overflow-hidden">
+        <div className="relative rounded-[27px] bg-[#071124]/95 md:bg-[#071124]/90 md:backdrop-blur-sm text-slate-100 overflow-hidden">
           {/* Top laser highlight */}
           <div
             aria-hidden="true"
@@ -187,12 +166,13 @@ export default function LoginPage() {
                   <input
                     type="text"
                     required
-                    autoFocus
+                    autoCapitalize="none"
+                    autoCorrect="off"
                     autoComplete="username"
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
                     placeholder={t('auth.usernamePlaceholder')}
-                    className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-700/70 bg-slate-900/75 text-sm text-slate-100 placeholder:text-slate-500 shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)] focus:outline-none focus:border-cyan-400/80 focus:bg-slate-900/95 focus:ring-4 focus:ring-cyan-400/15 transition"
+                    className="select-text w-full pl-10 pr-4 py-3 rounded-xl border border-slate-700/70 bg-slate-900/85 text-base sm:text-sm text-slate-100 placeholder:text-slate-500 shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)] focus:outline-none focus:border-cyan-400/80 focus:bg-slate-900/95 focus:ring-4 focus:ring-cyan-400/15 transition"
                   />
                 </div>
               </div>
@@ -206,11 +186,13 @@ export default function LoginPage() {
                   <input
                     type={showPassword ? 'text' : 'password'}
                     required
+                    autoCapitalize="none"
+                    autoCorrect="off"
                     autoComplete="current-password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder={t('auth.passwordPlaceholder')}
-                    className="w-full pl-10 pr-11 py-3 rounded-xl border border-slate-700/70 bg-slate-900/75 text-sm text-slate-100 placeholder:text-slate-500 shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)] focus:outline-none focus:border-cyan-400/80 focus:bg-slate-900/95 focus:ring-4 focus:ring-cyan-400/15 transition"
+                    className="select-text w-full pl-10 pr-11 py-3 rounded-xl border border-slate-700/70 bg-slate-900/85 text-base sm:text-sm text-slate-100 placeholder:text-slate-500 shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)] focus:outline-none focus:border-cyan-400/80 focus:bg-slate-900/95 focus:ring-4 focus:ring-cyan-400/15 transition"
                   />
                   <button
                     type="button"

@@ -155,13 +155,53 @@ while true; do
     freePct = 100 - $5;
     printf "%s{\\"mount\\":\\"%s\\",\\"totalGb\\":%s,\\"usedGb\\":%s,\\"freeGb\\":%s,\\"freePct\\":%.1f}", (NR>1?",":""), $1, $2, $3, $4, freePct
   }')
-  PAYLOAD="{\\"hostname\\":\\"$HOSTNAME_VAL\\",\\"osVersion\\":\\"$OS_VER\\",\\"cpuPct\\":$CPU_PCT,\\"ramPct\\":$RAM_PCT,\\"ramUsedGb\\":$RAM_USED,\\"ramTotalGb\\":$RAM_TOT,\\"disks\\":[$DISKS_JSON],\\"nics\\":[]}"
+  NICS_JSON=""
+  NIC_FIRST=1
+  declare -A RX1 TX1
+  NIC_LIST=()
+  for P in /sys/class/net/*; do
+    IFACE=$(basename "$P")
+    case "$IFACE" in
+      lo|docker*|br-*|veth*|virbr*|tun*|tap*) continue ;;
+    esac
+    [ -r "$P/statistics/rx_bytes" ] || continue
+    RX1["$IFACE"]=$(cat "$P/statistics/rx_bytes" 2>/dev/null || echo 0)
+    TX1["$IFACE"]=$(cat "$P/statistics/tx_bytes" 2>/dev/null || echo 0)
+    NIC_LIST+=("$IFACE")
+  done
+  if [ \${#NIC_LIST[@]} -gt 0 ]; then
+    sleep 1
+    for IFACE in "\${NIC_LIST[@]}"; do
+      P="/sys/class/net/$IFACE"
+      RX2=$(cat "$P/statistics/rx_bytes" 2>/dev/null || echo 0)
+      TX2=$(cat "$P/statistics/tx_bytes" 2>/dev/null || echo 0)
+      OPER=$(cat "$P/operstate" 2>/dev/null || echo "unknown")
+      CARRIER=$(cat "$P/carrier" 2>/dev/null || echo 0)
+      LINK_UP="false"
+      if [ "$OPER" = "up" ] || [ "$CARRIER" = "1" ]; then LINK_UP="true"; fi
+      SPD=$(cat "$P/speed" 2>/dev/null || echo 0)
+      if ! [[ "$SPD" =~ ^[0-9]+$ ]] || [ "$SPD" -le 0 ]; then
+        if [ "$LINK_UP" = "true" ]; then SPD=1000; else SPD=0; fi
+      fi
+      DRX=$((RX2 - RX1["$IFACE"])); [ "$DRX" -lt 0 ] && DRX=0
+      DTX=$((TX2 - TX1["$IFACE"])); [ "$DTX" -lt 0 ] && DTX=0
+      RX_MBPS=$(awk -v b="$DRX" 'BEGIN { printf "%.2f", (b*8)/1000000 }')
+      TX_MBPS=$(awk -v b="$DTX" 'BEGIN { printf "%.2f", (b*8)/1000000 }')
+      UTIL_PCT=$(awk -v r="$RX_MBPS" -v t="$TX_MBPS" -v s="$SPD" 'BEGIN { if (s>0) { u=((r+t)/s)*100; if (u>100) u=100; printf "%.1f", u } else print 0 }')
+      [ "$NIC_FIRST" -eq 0 ] && NICS_JSON="$NICS_JSON,"
+      NIC_FIRST=0
+      NICS_JSON="$NICS_JSON{\\"name\\":\\"$IFACE\\",\\"linkUp\\":$LINK_UP,\\"speedMbps\\":$SPD,\\"rxMbps\\":$RX_MBPS,\\"txMbps\\":$TX_MBPS,\\"utilPct\\":$UTIL_PCT}"
+    done
+  fi
+  PAYLOAD="{\\"hostname\\":\\"$HOSTNAME_VAL\\",\\"osVersion\\":\\"$OS_VER\\",\\"cpuPct\\":$CPU_PCT,\\"ramPct\\":$RAM_PCT,\\"ramUsedGb\\":$RAM_USED,\\"ramTotalGb\\":$RAM_TOT,\\"disks\\":[$DISKS_JSON],\\"nics\\":[$NICS_JSON]}"
   RESP=$(curl -sk -m 10 -X POST "$INGEST_URL" -H "Content-Type: application/json" -H "Authorization: Bearer $TOKEN" -d "$PAYLOAD" 2>/dev/null || true)
   NEXT_INT=$(printf '%s' "$RESP" | tr -d ' \\n\\r' | grep -o '"pollIntervalSec":[0-9]*' | head -n1 | cut -d: -f2)
   if [ -n "$NEXT_INT" ] && [ "$NEXT_INT" -ge 2 ] 2>/dev/null; then
     INTERVAL_SEC="$NEXT_INT"
   fi
-  sleep "$INTERVAL_SEC"
+  SLEEP_SEC=$((INTERVAL_SEC - 1))
+  [ "$SLEEP_SEC" -lt 1 ] && SLEEP_SEC=1
+  sleep "$SLEEP_SEC"
 done
 `,
     };

@@ -578,6 +578,9 @@ export function DocumentsPanel({
   const [acceptanceDocs, setAcceptanceDocs] = useState<AcceptanceDocumentRecord[]>([]);
   const [showAcceptanceModal, setShowAcceptanceModal] = useState(false);
   const [editingAcceptance, setEditingAcceptance] = useState<AcceptanceDocumentRecord | null>(null);
+  const [deleteAcceptanceTarget, setDeleteAcceptanceTarget] = useState<AcceptanceDocumentRecord | null>(null);
+  const [deletingAcceptance, setDeletingAcceptance] = useState(false);
+  const [deleteAcceptanceError, setDeleteAcceptanceError] = useState<string | null>(null);
 
   useEffect(() => {
     apiFetch<{ sites: Site[] }>('/sites')
@@ -774,9 +777,9 @@ export function DocumentsPanel({
                           {canManageAcceptance && (
                             <button
                               type="button"
-                              onClick={async () => {
-                                await apiFetch(`/documents/acceptance/${acc.id}`, { method: 'DELETE' });
-                                loadAcceptanceDocs().catch(() => {});
+                              onClick={() => {
+                                setDeleteAcceptanceError(null);
+                                setDeleteAcceptanceTarget(acc);
                               }}
                               className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-500/10 cursor-pointer"
                               title={t('docs.accDelete')}
@@ -1085,6 +1088,43 @@ export function DocumentsPanel({
           onClose={() => {
             setShowAcceptanceModal(false);
             setEditingAcceptance(null);
+          }}
+        />
+      )}
+
+      {deleteAcceptanceTarget && (
+        <ConfirmActionModal
+          title={t('docs.accDelete')}
+          subtitle="Permanent acceptance form removal"
+          itemName={deleteAcceptanceTarget.title}
+          badgeText={deleteAcceptanceTarget.documentNo || 'Acceptance Form'}
+          details={[
+            ...(deleteAcceptanceTarget.site
+              ? [{ label: 'Site', value: `${deleteAcceptanceTarget.site.siteCode} — ${deleteAcceptanceTarget.site.siteName}` }]
+              : []),
+            ...(deleteAcceptanceTarget.customerName
+              ? [{ label: t('docs.accColCustomer'), value: deleteAcceptanceTarget.customerName }]
+              : []),
+          ]}
+          message={`ต้องการลบเอกสารตรวจรับ "${deleteAcceptanceTarget.title}" จริงหรือไม่? (ลบแล้วไม่สามารถกู้คืนได้)`}
+          variant="danger"
+          loading={deletingAcceptance}
+          error={deleteAcceptanceError}
+          onCancel={() => {
+            if (!deletingAcceptance) setDeleteAcceptanceTarget(null);
+          }}
+          onConfirm={async () => {
+            setDeletingAcceptance(true);
+            setDeleteAcceptanceError(null);
+            try {
+              await apiFetch(`/documents/acceptance/${deleteAcceptanceTarget.id}`, { method: 'DELETE' });
+              setDeleteAcceptanceTarget(null);
+              loadAcceptanceDocs().catch(() => {});
+            } catch (err) {
+              setDeleteAcceptanceError(err instanceof ApiError ? err.message : 'Delete failed');
+            } finally {
+              setDeletingAcceptance(false);
+            }
           }}
         />
       )}

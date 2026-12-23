@@ -36,15 +36,15 @@
 
 - **เอกสารโครงการ (Project Documents) และประวัติบำรุงรักษา (Maintenance History)**
   - จัดเก็บเอกสารแยกหมวดหมู่ มีระบบอัปเดตเวอร์ชันและดาวน์โหลดย้อนหลัง รวมถึงบันทึกประวัติงานซ่อมบำรุง/อัปเกรดเฟิร์มแวร์
-  - **Create Documents Project (`Acceptance Form`):** สร้าง/แก้ไข/พิมพ์ใบตรวจรับงานโครงการ (A4 Portrait) รองรับหัวข้อหลัก-ข้อย่อยซ้อน (`1.1.1`), แนบ/วางรูป `Ctrl+V` + วาดกรอบ, ดึง IP จาก Site พร้อมเพิ่มคอลัมน์เอง (`S/N`, `Location`), ใส่โลโก้และลายเซ็น, บันทึก **Audit Log** ทุกการแก้ไข, และควบคุมสิทธิ์ราย Site ด้วย `canManageAcceptance` (ถ้าไม่มีสิทธิ์จะดูและปริ้น A4 ได้อย่างเดียว) ([docs/ACCEPTANCE_FORM.md](docs/ACCEPTANCE_FORM.md))
+  - **Create Documents Project (`Acceptance Form`):** สร้าง/แก้ไข/พิมพ์ใบตรวจรับงานโครงการ (A4 Portrait) รองรับหัวข้อหลัก-ข้อย่อยซ้อน (`1.1.1`), แนบ/วางรูป `Ctrl+V` + วาดกรอบ, ดึง IP จาก Site พร้อมเพิ่มคอลัมน์เอง (`S/N`, `Location`), ใส่โลโก้และลายเซ็น, Pop-up ยืนยันก่อนลบ, บันทึก **Audit Log** ทุกการแก้ไข, และควบคุมสิทธิ์ราย Site ด้วย `canManageAcceptance` (ถ้าไม่มีสิทธิ์จะดูและปริ้น A4 ได้อย่างเดียว) ([docs/ACCEPTANCE_FORM.md](docs/ACCEPTANCE_FORM.md))
 
 - **ระบบผู้ใช้งาน, สิทธิ์ (RBAC), สถานะออนไลน์เรียลไทม์, ความปลอดภัย และ Audit / API Logs**
-  - รองรับ Role 5 ระดับ: `SUPER_ADMIN`, `SITE_ADMIN`, `NETWORK_ENGINEER`, `VIEWER`, `IP_VIEWER` พร้อมกำหนดสิทธิ์ราย Site แบบ **2 ฝั่ง (Master-Detail)** ไม่ต้องเลื่อนตารางแนวนอน ครอบคลุมทุกโมดูล (รวม **`Create Documents Project`**, **`View NAS`**, และ **`View Server`**) รองรับ Bulk Assign และการบังคับสิทธิ์ฝั่ง UI + API
+  - รองรับ Role 5 ระดับ: `SUPER_ADMIN`, `SITE_ADMIN`, `NETWORK_ENGINEER`, `VIEWER`, `IP_VIEWER` พร้อมกำหนดสิทธิ์ราย Site แบบ **2 ฝั่ง (Master-Detail)** ไม่ต้องเลื่อนตารางแนวนอน ครอบคลุมทุกโมดูล (รวม **`Create Documents Project`**, **`View NAS`**, และ **`View Server`**) — โดย `VIEWER` / `IP_VIEWER` จะไม่เห็นเมนู **Project Documents** จนกว่า `SUPER_ADMIN` จะเปิดสิทธิ์ให้ราย Site รองรับ Bulk Assign และการบังคับสิทธิ์ฝั่ง UI + API
   - **Searchable Dropdown & Filter ทั้งระบบ (`SearchableSelect`):** ช่องเลือก Site, อุปกรณ์, Role, สถานะ และตัวกรองทุกโมดูลรองรับการพิมพ์ค้นหาแบบ Real-time พร้อมตัวนับจำนวนรายการและปุ่มล้างค่า
   - **Realtime User Presence (`/users`):** แสดงสถานะผู้ใช้กำลังใช้งาน **`ONLINE` (ไฟเขียวกระพริบ)** / **`OFFLINE`** แบบเรียลไทม์ พร้อมจำนวน Session ที่เปิดอยู่, เวลาใช้งานล่าสุด และ IP ล่าสุด
   - **Audit Logs แยกหมวด & API Traffic Monitor (`/audit-logs`):** จำแนกหมวดหมู่ Log (เข้าสู่ระบบ/สิทธิ์, สถานะอุปกรณ์ `ONLINE ↔ OFFLINE`, อุปกรณ์/IPAM/ผัง, รหัสผ่าน/เอกสาร/ซ่อมบำรุง, ผู้ใช้/ระบบ), กรองแยกตาม Site พร้อมสรุปรายละเอียด และแท็บ **API Traffic Logs** สำหรับ `SUPER_ADMIN` ดูการเรียก API แบบเรียลไทม์
   - รองรับการเพิ่มผู้ใช้งานจำนวนมากด้วยการ Import Excel / CSV และบังคับเปลี่ยนรหัสผ่านเมื่อเข้าสู่ระบบครั้งแรก (`First-Login Password Change`)
-  - รองรับเปลี่ยนภาษาหน้าเว็บครบ **4 ภาษา** (`ไทย`, `English`, `中文`, `日本語`) ครอบคลุมทุกโมดูลหลัก, ธีมสีหลายรูปแบบ และฟอนต์ **`Anuphan` + `JetBrains Mono`** แบบ Offline Bundled (ไม่ต้องต่อเน็ตบน Server)
+  - รองรับเปลี่ยนภาษาหน้าเว็บครบ **4 ภาษา** (`ไทย`, `English`, `中文`, `日本語`) ครอบคลุมทุกโมดูลหลัก, ธีมสีหลายรูปแบบ, ฟอนต์ **`Anuphan` + `JetBrains Mono`** แบบ Offline Bundled และ **หน้า Login พื้นหลังเคลื่อนไหว Smart Network Warehouse** (รถ AMR/RGV/SRM/SHU + AP Wi-Fi + Data Packets ลื่นทั้ง Desktop และ iPhone Safari)
   - เสริมความปลอดภัยระดับ Production ด้วย HttpOnly Cookie Authentication, การตรวจจับ Origin ป้องกัน CSRF, CSP/XSS Sanitization และการจำกัดขนาด/ชนิดไฟล์อัปโหลด
 
 - **คู่มือเช็กอุปกรณ์เบื้องต้นสำหรับ IT Service (Device Check Runbook `/runbook`)**
@@ -61,7 +61,7 @@
 
 - **ระบบมอนิเตอร์ Server / ESXi / VM แบบเรียลไทม์ (Resource Monitor `/server-monitor`)**
   - ติดตาม **`CPU Utilization`**, **`RAM Usage`**, **`Disk Free Space / Datastores`** และ **`Network Adapter (%)`** แบบ **Real-time LIVE** (รีเฟรชหน้าจอได้ทุก `2` / `3` / `5` / `10` วินาที, ปรับรอบดึงข้อมูลรายเครื่องได้ตั้งแต่ `2 วินาที – 30 นาที` และดูกราฟ Real-time AreaChart)
-  - รองรับ Multi-Platform: **Windows Server / VM** (PowerShell + Service พื้นหลัง `.bat`), **Linux Server / VM** (Bash + `systemd`), **VMware ESXi Host** (PowerCLI), และ **Local Self-Monitoring** (เครื่อง NIMS เอง)
+  - รองรับ Multi-Platform: **Windows Server / VM** (PowerShell + Service พื้นหลัง `.bat`), **Linux Server / VM** (Bash + `systemd` พร้อมดึงค่า **Network Adapters RX/TX/Speed** จาก `/sys/class/net/*`), **VMware ESXi Host** (PowerCLI), และ **Local Self-Monitoring** (เครื่อง NIMS เอง)
   - แท็บ **Log สถานะ Server (CPU/RAM/Disk/NIC)** กรองตามเครื่อง / สถานะ (`HEALTHY`, `WARNING`, `CRITICAL`) / ช่วงเวลา (`15m`, `1h`, `24h`, `7d`) พร้อมส่งออก **CSV**
   - ตั้งเกณฑ์แจ้งเตือน (`Warning` / `Critical`, Duration, Cooldown) ทั้งแบบ **ค่ากลาง** และ **ตั้งเกณฑ์เฉพาะเครื่อง (Per-Host Custom Thresholds)** พร้อมป้าย **`เกณฑ์เฉพาะเครื่อง`** บนการ์ด, สีหลอดตรงตามเกณฑ์จริง (`<% AND <GB` สำหรับ Disk), และบันทึก **Audit Log** พร้อมรายละเอียดทุกครั้งที่มีการแก้ไข
   - ส่ง Alert อัตโนมัติแบบรวมรอบ **60 วินาที (Alert Batching)** เข้า **Telegram Bot**, **Discord Webhook**, **LINE Messaging API** และ **Email (SMTP)** รูปแบบ **Responsive HTML** (รองรับหลายผู้รับ, Port `25`, STARTTLS `587`, SSL/TLS `465`, แสดงพื้นที่ `ทั้งหมด / ใช้ไป / ว่างเหลือ` พร้อมปุ่มทดสอบส่งทุกช่องทาง)
@@ -84,6 +84,7 @@
   - **Bulk Edit Inventory:** ติ๊กเลือกหลายอุปกรณ์เพื่อแก้ **Type**, **Status**, **VLAN** (กำหนดหรือล้างค่า) และลบพร้อมกันได้ในคลิกเดียว พร้อมแถบค้นหารวมทั่วระบบ (รวม Server Monitor & NAS Monitor)
   - **กระดิ่งแจ้งเตือน (Notification Center):** รวมแจ้งเตือนทั้งหมดข้างปุ่มเปลี่ยนภาษาตามสิทธิ์ RBAC ของผู้ใช้ พร้อมเวลาไทย/พ.ศ. (`HH:mm:ss DD-MM-YYYY`)
   - **Hybrid Data Center Login (`EXTERNAL_AUTH_URL`):** รองรับล็อกอินด้วยบัญชี Data Center (เช่น `POST /Account/Login`) พร้อมสร้าง User ใหม่เป็น **`IP_VIEWER`** ให้เห็นทุก Site อัตโนมัติ (รวม Site ใหม่ที่ Admin สร้างเพิ่มภายหลัง) และยังคงใช้บัญชี Local สำรองได้ตามปกติ
+  - **เข้าใช้งานจากภายนอกผ่าน Cloud VPS (Outbound Reverse Tunnel + IIS SSL):** รองรับเปิดท่อ **`chisel` (`wss://:443` / `:58434`)** จากเครื่อง Production ออกไปหา **Cloud VPS (IIS + ARR + URL Rewrite + SSL)** โดย **ไม่ต้องเปิด Port / ไม่ต้องแก้ Firewall ลูกค้า**, ข้อมูล MongoDB/ไฟล์อยู่บนเครื่อง Production 100%, และ Login/RBAC ทำงานเหมือนวง LAN ทุกประการ
 
 ---
 

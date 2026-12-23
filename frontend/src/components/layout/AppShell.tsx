@@ -168,6 +168,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     );
   const canAccessServerMonitor = canAccessMonitorModule('canViewServerMonitor');
   const canAccessNasMonitor = canAccessMonitorModule('canViewNasMonitor');
+  const canAccessDocuments =
+    isSuperAdmin || user.sitePermissions.some((p) => p.canViewDocuments === true);
 
   const navItems = [
     { href: '/', label: t('nav.dashboard'), icon: TechDashboardIcon, show: true },
@@ -177,7 +179,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     { href: '/nas-monitor', label: t('nav.nasMonitor'), icon: NasMonitorMenuIcon, show: canAccessNasMonitor },
     { href: '/ipam', label: t('nav.ipam'), icon: TechIpamIcon, show: true },
     { href: '/diagrams', label: t('nav.diagrams'), icon: TechTopologyIcon, show: true },
-    { href: '/documents', label: t('nav.documents'), icon: TechDocumentIcon, show: true },
+    { href: '/documents', label: t('nav.documents'), icon: TechDocumentIcon, show: canAccessDocuments },
     { href: '/credentials', label: t('nav.credentials'), icon: TechVaultIcon, show: !isIpViewer },
     { href: '/runbook', label: t('nav.runbook'), icon: RunbookMenuIcon, show: true },
     { href: '/audit-logs', label: t('nav.auditLogs'), icon: TechAuditIcon, show: isSuperAdmin || isSiteAdmin },

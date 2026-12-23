@@ -296,3 +296,35 @@ flowchart LR
 3. **ติดตั้งและขยายสาขาได้แบบ 1-Click:** สร้าง Agent บนหน้าเว็บ → ดาวน์โหลดไฟล์ `.bat` ไปดับเบิลคลิกที่เครื่องกลางและเครื่องปลายทาง → ติดตั้ง Runtime, Auto-Start และรันเบื้องหลังอัตโนมัติ
 4. **ติดตามปัญหาเชิงรุกแบบ Real-Time:** คลิกเจาะลึกจาก NOC Dashboard ไปยังอุปกรณ์ที่มีปัญหาได้ทันที และเห็นไฟกระพริบแจ้งเตือน Up/Down บนผัง Network Diagram แบบเรียลไทม์
 5. **รองรับการเติบโตในอนาคต (Scalable):** รองรับทั้งวง LAN (`100+` Sites) และ Remote ข้ามวง (`15–45+` Sites ฟรี, ขยายได้เป็นหลักร้อย Sites ด้วยงบเพียง ~\$5/เดือน)
+
+---
+
+## 12. ความสามารถเพิ่มเติมล่าสุด (Acceptance Form, Smart Warehouse UI & Remote VPS Tunnel)
+
+### 12.1 ระบบสร้างใบตรวจรับงานโครงการ (Create Documents Project / Acceptance Form)
+- **สร้าง-แก้ไข-ปริ้น A4 จบในเว็บ (`/documents`):** รองรับหัวข้อหลักและข้อย่อยซ้อนหลายระดับ (`1.1.1`), แนบรูปภาพ / `Ctrl+V` วางรูปจาก Clipboard / วาดกรอบสี่เหลี่ยมและป้ายข้อความ, ดึง **IP Address List** จาก Site พร้อมเพิ่มคอลัมน์เอง (`S/N`, `Location`, ฯลฯ), อัปโหลดโลโก้ลูกค้าและลายเซ็นคมชัดวางตรงเส้นประ, Pop-up ยืนยันก่อนลบ, และจัดหน้า A4 ส่งออก PDF ได้ทันที
+- **จัดเก็บ & ตรวจสอบย้อนหลัง:** บันทึกข้อมูลทั้งหมดใน MongoDB (`acceptance_documents`) พร้อมรวมอยู่ใน Backup/Restore อัตโนมัติ และบันทึก **Audit Log** (`CREATE` / `UPDATE` / `DELETE_ACCEPTANCE_DOCUMENT`) ทุกครั้งที่มีการเปลี่ยนแปลง
+- **RBAC แยกเฉพาะฟังก์ชัน (`canManageAcceptance`):** ผู้ที่มีสิทธิ์จึงจะเห็นปุ่มสร้าง/แก้ไข/ลบ ส่วนผู้ที่ไม่มีสิทธิ์เปิดดูและปริ้น A4 ได้อย่างเดียว (Read-Only)
+
+### 12.2 การปรับปรุงสิทธิ์ (RBAC) และหน้า Login สมัยใหม่
+- **Per-Site Permissions แบบ 2 ฝั่ง (Master-Detail):** เลือก Site ทางซ้ายและติ๊กสิทธิ์แยกหมวดหมู่ทางขวาในหน้าเดียว ไม่ต้องเลื่อนตารางแนวนอน พร้อมรองรับ 4 ภาษา (`TH / EN / ZH / JA`)
+- **ซ่อน Project Documents สำหรับ `Viewer` / `IP_VIEWER`:** โดยค่าเริ่มต้นจะไม่แสดงแถบเมนูและเข้าหน้า `/documents` ไม่ได้ จนกว่า `SUPER_ADMIN` จะเปิดสิทธิ์ `canViewDocuments` ให้เป็นรายคน/ราย Site
+- **หน้า Login พื้นหลังเคลื่อนไหว Smart Network Warehouse:** แสดงภาพจำลองคลังสินค้า ASRS (รถ `AMR-01`, `RGV-02`, `SRM-01`, `SHU-04`, ชั้นวาง Racks, Zone APs, Core Switch และ Data Packets) ที่ออกแบบให้ลื่นทั้ง Desktop และ **iPhone Safari** (หยุดวาดอัตโนมัติขณะแตะพิมพ์ User/Pass)
+
+### 12.3 มอนิเตอร์ Linux VM ครบวงจร & เข้าใช้งานจากภายนอกผ่าน VPS (Zero Firewall Config)
+- **Linux / Ubuntu Server Monitor Agent:** รองรับรันเป็น `systemd` service และดึงค่า **Network Adapters (`rxMbps`, `txMbps`, `speedMbps`, `utilPct`, `linkUp`)** จาก `/sys/class/net/*` ครบถ้วนเทียบเท่า Windows Server
+- **Remote Access ผ่าน Cloud VPS (`Outbound Reverse Tunnel` + `IIS SSL`):**
+
+```mermaid
+flowchart LR
+    PROD["NIMS Production Server<br/>(Customer LAN :3000 / :4000)<br/>MongoDB + Storage 100% Local"]
+    FW{"Customer Firewall<br/>(No Inbound Port)"}
+    VPS["Cloud VPS (Windows IIS + SSL)<br/>Reverse Proxy + chisel server"]
+    USER["Remote Users (4G/5G / Office)<br/>https://services.automotionworks.com:58434"]
+
+    PROD -->|"chisel.exe Outbound WSS"| FW
+    FW -->|"Outbound HTTPS/WSS Pass"| VPS
+    USER -->|"HTTPS (Valid SSL)"| VPS
+```
+
+- **หลักการทำงาน:** เครื่อง Production ยิงท่อขาออก (`chisel.exe`) ทะลุ Firewall ลูกค้าไปหา IIS Reverse Proxy บน Cloud VPS ค้างไว้ → ผู้ใช้งานจากภายนอกเข้า Login ใช้งาน NIMS เต็มระบบแบบ Real-time ได้เหมือนอยู่ในวง LAN โดย **ไม่มีข้อมูลหรือ Database เก็บบน Cloud VPS** และ **ไม่ต้องขอเปิด Port ฝั่งลูกค้า**
