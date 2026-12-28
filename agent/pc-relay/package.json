@@ -1,0 +1,13 @@
+{
+  "name": "nims-pc-relay",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Self-hosted PC Relay Server (Node.js + MongoDB) drop-in replacement for NIMS Cloudflare Worker Relay",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "mongodb": "^6.15.0"
+  }
+}
