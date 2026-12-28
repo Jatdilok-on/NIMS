@@ -240,3 +240,12 @@ Built-in `.zip` Backup & Restore (`/settings`, `SUPER_ADMIN` only) with `databas
 2. **Zero Customer Router Changes:** Outbound-only HTTPS 443 communication keeps customer networks untouched.
 3. **1-Click Agent Onboarding:** Downloadable `.bat` / `.ps1` / `.sh` scripts with automatic token binding and background service registration.
 4. **Proactive Full-Stack Visibility:** Unified view from network topology & IPAM down to server CPU/RAM/Disk/Patches and NAS backup integrity.
+
+---
+
+## 12. Latest Updates (`v1.5.1` – Audit Attribution, Linux Telemetry & Remote Access)
+
+- **Role-Gated Creator / Uploader Attribution (`NETWORK_ENGINEER`+):** Added `Created by` / `Uploaded by` across **Network Diagrams**, **Project Documents** & **Acceptance Documents**, **Device Inventory**, **Access & Vault**, and **IPAM (Subnets & Allocations)** — omitted from API responses and UI for `VIEWER` and `IP_VIEWER`.
+- **Accurate Linux Agent CPU Telemetry (`/proc/stat`):** Switched the generated Linux monitor agent from `top -bn1` to a 1-second `/proc/stat` delta calculation, eliminating false `100%` CPU spikes when Linux hosts are idle.
+- **Remote Access Architecture (Zero Customer Port-Forwarding):** Production server maintains an outbound `chisel.exe` WebSocket tunnel to a Cloud VPS (Windows IIS + SSL Reverse Proxy), keeping MongoDB and files 100% on-premise ([docs/NIMS_Remote_Access_Architecture.pdf](NIMS_Remote_Access_Architecture.pdf)).
+- **Branded Favicon & Mobile Polish:** Added custom NIMS NOC SVG tab icon and fixed mobile notification dropdown bounds.

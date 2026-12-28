@@ -1,4 +1,4 @@
-> 🌐 **Language:** **🇹🇭 ภาษาไทย** | [🇺🇸 English](README.en.md) | **Version:** `v1.5.0`
+> 🌐 **Language:** **🇹🇭 ภาษาไทย** | [🇺🇸 English](README.en.md) | **Version:** `v1.5.1`
 
 # NIMS – ระบบบริหารจัดการโครงสร้างพื้นฐานเครือข่าย (Network Infrastructure Management System)
 
@@ -161,6 +161,11 @@ Start-Sleep -Seconds 4
 Get-NetTCPConnection -LocalPort 3000,3001,4000 -State Listen -ErrorAction SilentlyContinue | Select-Object LocalAddress, LocalPort, State, OwningProcess
 ```
 *(คำสั่งนี้จะเก็บ `.env`, `node_modules`, `data/` และฐานข้อมูลเดิมบน Server ไว้ครบ จากนั้นกด `Ctrl+F5` บนเบราว์เซอร์หลังพอร์ต `3000`, `3001`, `4000` แสดงสถานะ `Listen`)*
+
+### 3. สรุปการอัปเดตเวอร์ชัน `v1.5.1`
+- **Creator / Uploader Attribution (เฉพาะ `NETWORK_ENGINEER` ขึ้นไป):** แสดงชื่อผู้สร้าง/ผู้อัปโหลด (`Uploaded by` / `Created by`) ในหน้า **Network Diagrams**, **Project Documents** (รวม **Acceptance Documents**), **Device Inventory**, **Access & Vault** และ **IP Management (Subnets / Used IPs)** โดยซ่อนข้อมูลดังกล่าวจาก `VIEWER` และ `IP_VIEWER` ทั้งฝั่ง Backend API และ UI
+- **Linux Server Monitor Agent (`/proc/stat` Fix):** เปลี่ยนวิธีคำนวณ CPU ในสคริปต์ Agent Linux จาก `top -bn1` เป็นการอ่าน `/proc/stat` ก่อน-หลัง `sleep 1` แก้ปัญหาค่า CPU โดด `100%` เมื่อเครื่อง Idle
+- **Branded Favicon & Mobile Notification Bell:** เพิ่มไอคอน NIMS NOC (`icon.svg`) บนแท็บเบราว์เซอร์ และปรับตำแหน่งกล่อง Notification Bell บนหน้าจอมือถือให้ไม่ล้นจอ
 
 ---
 

@@ -327,4 +327,9 @@ flowchart LR
     USER -->|"HTTPS (Valid SSL)"| VPS
 ```
 
-- **หลักการทำงาน:** เครื่อง Production ยิงท่อขาออก (`chisel.exe`) ทะลุ Firewall ลูกค้าไปหา IIS Reverse Proxy บน Cloud VPS ค้างไว้ → ผู้ใช้งานจากภายนอกเข้า Login ใช้งาน NIMS เต็มระบบแบบ Real-time ได้เหมือนอยู่ในวง LAN โดย **ไม่มีข้อมูลหรือ Database เก็บบน Cloud VPS** และ **ไม่ต้องขอเปิด Port ฝั่งลูกค้า**
+- **หลักการทำงาน:** เครื่อง Production ยิงท่อขาออก (`chisel.exe`) ทะลุ Firewall ลูกค้าไปหา IIS Reverse Proxy บน Cloud VPS ค้างไว้ → ผู้ใช้งานจากภายนอกเข้า Login ใช้งาน NIMS เต็มระบบแบบ Real-time ได้เหมือนอยู่ในวง LAN โดย **ไม่มีข้อมูลหรือ Database เก็บบน Cloud VPS** และ **ไม่ต้องขอเปิด Port ฝั่งลูกค้า** *(ดูเอกสารสรุปสถาปัตยกรรมสำหรับนำเสนอได้ที่ [docs/NIMS_Remote_Access_Architecture.pdf](NIMS_Remote_Access_Architecture.pdf))*
+
+### 12.4 อัปเดตเวอร์ชัน `v1.5.1` (Creator Attribution & Linux Telemetry Accuracy)
+- **แสดงผู้สร้าง/ผู้อัปโหลดแยกตามสิทธิ์ (RBAC `NETWORK_ENGINEER` ขึ้นไป):** รองรับครบ 6 โมดูลหลัก (**Network Diagrams**, **Project Documents**, **Acceptance Documents**, **Device Inventory**, **Access & Vault**, **IP Management**) โดยซ่อนจาก `VIEWER` และ `IP_VIEWER` ทั้งระดับ API และหน้าเว็บ
+- **แก้ความแม่นยำ CPU บน Linux Agent (`/proc/stat`):** คำนวณผลต่าง CPU จาก Kernel `/proc/stat` ในช่วง 1 วินาทีแทน `top -bn1` เพื่อป้องกันค่า CPU โดด `100%` บน Linux VM
+- **Branded Tab Icon & Mobile UI:** เพิ่มไอคอน NIMS NOC (`icon.svg`) และปรับ Notification Bell บนมือถือให้อ่านง่ายไม่ล้นขอบจอ

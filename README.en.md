@@ -1,4 +1,4 @@
-> 🌐 **Language:** [🇹🇭 ภาษาไทย](README.md) | **🇺🇸 English** | **Version:** `v1.5.0`
+> 🌐 **Language:** [🇹🇭 ภาษาไทย](README.md) | **🇺🇸 English** | **Version:** `v1.5.1`
 
 # NIMS – Network Infrastructure Management System
 
@@ -159,6 +159,11 @@ Start-Sleep -Seconds 4
 Get-NetTCPConnection -LocalPort 3000,3001,4000 -State Listen -ErrorAction SilentlyContinue | Select-Object LocalAddress, LocalPort, State, OwningProcess
 ```
 *(Preserves `.env`, `node_modules`, `data/`, and MongoDB data. Once ports `3000`, `3001`, and `4000` show `Listen`, press `Ctrl+F5` in your browser.)*
+
+### 3. Release Highlights (`v1.5.1`)
+- **RBAC Creator / Uploader Attribution (`NETWORK_ENGINEER`+):** Displays `Uploaded by` / `Created by` across **Network Diagrams**, **Project Documents** (including **Acceptance Documents**), **Device Inventory**, **Access & Vault**, and **IP Management (Subnets / Used IPs)** — strictly stripped at both API and UI layers for `VIEWER` and `IP_VIEWER`.
+- **Linux Server Monitor CPU Fix (`/proc/stat`):** Replaced `top -bn1` parsing with a 1-second `/proc/stat` kernel delta (`idle + iowait` vs `total`), eliminating false `100%` CPU spikes on idle Linux hosts.
+- **Branded Favicon & Mobile Notification Bell:** Added NIMS NOC SVG favicon (`icon.svg`) and responsive mobile positioning for the header notification dropdown.
 
 ---
 
