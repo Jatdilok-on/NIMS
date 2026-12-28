@@ -19,6 +19,7 @@ import { ConfirmActionModal } from '@/components/common/ConfirmActionModal';
 import { SearchableSelect } from '@/components/common/SearchableSelect';
 import { DeviceCategoryTechIcon, TechIpamIcon } from '@/components/icons/TechIcons';
 import { apiFetch, ApiError } from '@/lib/api';
+import { useAuth } from '@/lib/auth-context';
 import { getDeviceLedClass, isDeviceAgentLive } from '@/lib/deviceTelemetry';
 import { useI18n } from '@/lib/i18n';
 import { IpAllocationStatus, Site, Subnet } from '@/lib/types';
@@ -29,6 +30,7 @@ interface IpGridCell {
   hostname?: string | null;
   macAddress?: string | null;
   description?: string | null;
+  createdBy?: { id?: string; username: string; fullName: string } | null;
   device?: {
     id: string;
     siteId?: string;
@@ -154,7 +156,12 @@ export function IpamPanel({
   fixedSiteId?: string;
   canEdit?: boolean;
 }) {
+  const { user } = useAuth();
   const { t } = useI18n();
+  const canSeeCreator =
+    user?.roleCode === 'SUPER_ADMIN' ||
+    user?.roleCode === 'SITE_ADMIN' ||
+    user?.roleCode === 'NETWORK_ENGINEER';
   const [sites, setSites] = useState<Site[]>([]);
   const [subnets, setSubnets] = useState<Subnet[]>([]);
   const [selectedSubnet, setSelectedSubnet] = useState<Subnet | null>(null);
@@ -980,6 +987,14 @@ export function IpamPanel({
                     style={{ width: `${Math.min(100, sub.utilizationPct ?? 0)}%` }}
                   />
                 </div>
+                {canSeeCreator && sub.createdBy && (
+                  <div className="text-[11px] text-slate-400 mt-2">
+                    Created by:{' '}
+                    <span className="font-medium text-slate-600 dark:text-slate-300">
+                      {sub.createdBy.fullName || sub.createdBy.username}
+                    </span>
+                  </div>
+                )}
               </div>
             </div>
           ))
@@ -1138,6 +1153,14 @@ export function IpamPanel({
                             <div>{cell.device?.location || '-'}</div>
                             {cell.macAddress && (
                               <div className="font-mono text-[11px] text-slate-400">{cell.macAddress}</div>
+                            )}
+                            {canSeeCreator && cell.createdBy && (
+                              <div className="text-[11px] text-slate-400 mt-0.5">
+                                Created by:{' '}
+                                <span className="font-medium text-slate-600 dark:text-slate-300">
+                                  {cell.createdBy.fullName || cell.createdBy.username}
+                                </span>
+                              </div>
                             )}
                           </td>
                           <td

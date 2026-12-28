@@ -2,7 +2,7 @@ import path from 'path';
 import { Router } from 'express';
 import multer from 'multer';
 import { z } from 'zod';
-import { DiagramFileFormat, DiagramKind } from '@prisma/client';
+import { DiagramFileFormat, DiagramKind, RoleCode } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { authenticate } from '../middleware/auth';
 import { getPermittedSiteIds, hasSitePermission, requireSitePermission } from '../middleware/rbac';
@@ -197,6 +197,10 @@ router.get('/', async (req, res, next) => {
   try {
     const siteId = typeof req.query.siteId === 'string' ? req.query.siteId : undefined;
     const permitted = getPermittedSiteIds(req.user!, 'canViewDiagram');
+    const canSeeCreator =
+      req.user!.roleCode === RoleCode.SUPER_ADMIN ||
+      req.user!.roleCode === RoleCode.SITE_ADMIN ||
+      req.user!.roleCode === RoleCode.NETWORK_ENGINEER;
 
     if (siteId && permitted !== null && !permitted.includes(siteId)) {
       res.status(403).json({ error: 'Access denied' });
@@ -207,7 +211,22 @@ router.get('/', async (req, res, next) => {
       where: siteId ? { siteId } : permitted !== null ? { siteId: { in: permitted } } : {},
       include: {
         site: { select: { id: true, siteCode: true, siteName: true } },
-        createdBy: { select: { id: true, username: true, fullName: true } },
+        ...(canSeeCreator
+          ? {
+              createdBy: { select: { id: true, username: true, fullName: true } },
+              versions: {
+                orderBy: { version: 'desc' },
+                take: 1,
+                select: {
+                  id: true,
+                  version: true,
+                  fileFormat: true,
+                  createdAt: true,
+                  createdBy: { select: { id: true, username: true, fullName: true } },
+                },
+              },
+            }
+          : {}),
       },
       orderBy: { updatedAt: 'desc' },
     });

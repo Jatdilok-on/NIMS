@@ -144,11 +144,19 @@ router.get('/subnets', async (req, res, next) => {
       return;
     }
 
+    const canSeeCreator =
+      req.user!.roleCode === 'SUPER_ADMIN' ||
+      req.user!.roleCode === 'SITE_ADMIN' ||
+      req.user!.roleCode === 'NETWORK_ENGINEER';
+
     const subnets = await prisma.subnet.findMany({
       where: siteId ? { siteId } : permitted !== null ? { siteId: { in: permitted } } : {},
       include: {
         site: { select: { id: true, siteCode: true, siteName: true } },
         vlan: { select: { id: true, vlanId: true, name: true } },
+        ...(canSeeCreator
+          ? { createdBy: { select: { id: true, username: true, fullName: true } } }
+          : {}),
         ipAddresses: {
           select: { status: true },
         },
@@ -259,6 +267,7 @@ router.post(
           ipRangeEnd: cidrInfo.ipRangeEnd,
           totalHosts: cidrInfo.totalHosts,
           description: body.description?.trim() || null,
+          createdById: req.user!.id,
         },
       });
 
@@ -542,6 +551,11 @@ router.delete('/subnets/:id', async (req, res, next) => {
 
 router.get('/subnets/:id/ips', async (req, res, next) => {
   try {
+    const canSeeCreator =
+      req.user!.roleCode === 'SUPER_ADMIN' ||
+      req.user!.roleCode === 'SITE_ADMIN' ||
+      req.user!.roleCode === 'NETWORK_ENGINEER';
+
     const subnet = await prisma.subnet.findUnique({
       where: { id: req.params.id },
       include: {
@@ -549,6 +563,9 @@ router.get('/subnets/:id/ips', async (req, res, next) => {
         vlan: true,
         ipAddresses: {
           include: {
+            ...(canSeeCreator
+              ? { createdBy: { select: { id: true, username: true, fullName: true } } }
+              : {}),
             device: {
               select: {
                 id: true,
@@ -589,6 +606,9 @@ router.get('/subnets/:id/ips', async (req, res, next) => {
       hostname: record.hostname || record.device?.name || null,
       macAddress: record.macAddress || record.device?.macAddress || null,
       description: record.description || null,
+      ...(canSeeCreator && 'createdBy' in record
+        ? { createdBy: (record as { createdBy?: { id: string; username: string; fullName: string } | null }).createdBy ?? null }
+        : {}),
       device: record.device
         ? withAgentTelemetry(record.device, liveSiteIds)
         : null,
@@ -727,6 +747,7 @@ router.post('/ips/allocate', async (req, res, next) => {
             macAddress: body.macAddress ?? null,
             deviceId: body.deviceId ?? null,
             description: body.description ?? null,
+            createdById: req.user!.id,
           },
           include: { device: true },
         });

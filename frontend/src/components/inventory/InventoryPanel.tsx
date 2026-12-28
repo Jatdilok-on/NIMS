@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { apiFetch, ApiError } from '@/lib/api';
+import { useAuth } from '@/lib/auth-context';
 import { useI18n } from '@/lib/i18n';
 import { getDeviceLedClass, isDeviceAgentLive } from '@/lib/deviceTelemetry';
 import { Device, DeviceCategory, DeviceStatus, Site } from '@/lib/types';
@@ -118,6 +119,11 @@ export function InventoryPanel({
   initialCategory,
   initialStatus,
 }: InventoryPanelProps) {
+  const { user } = useAuth();
+  const canSeeCreator =
+    user?.roleCode === 'SUPER_ADMIN' ||
+    user?.roleCode === 'SITE_ADMIN' ||
+    user?.roleCode === 'NETWORK_ENGINEER';
   const normalizedInitialCategory =
     initialCategory && initialCategory in CATEGORY_LABELS ? initialCategory : '';
   const normalizedInitialStatus =
@@ -756,6 +762,14 @@ export function InventoryPanel({
                       >
                         {dev.name}
                       </button>
+                      {canSeeCreator && dev.createdBy && (
+                        <div className="text-[11px] font-normal text-slate-400 mt-0.5">
+                          Created by:{' '}
+                          <span className="font-medium text-slate-600 dark:text-slate-300">
+                            {dev.createdBy.fullName || dev.createdBy.username}
+                          </span>
+                        </div>
+                      )}
                     </td>
                     <td className="px-4 py-2.5">
                       <div>{dev.model || '-'}</div>

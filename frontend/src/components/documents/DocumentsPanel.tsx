@@ -25,6 +25,7 @@ import {
   AcceptanceDocumentRecord,
 } from './AcceptanceDocumentModal';
 import { apiFetch, apiUploadWithProgress, ApiError, formatBytes } from '@/lib/api';
+import { useAuth } from '@/lib/auth-context';
 import { useI18n } from '@/lib/i18n';
 import { ConfirmActionModal } from '@/components/common/ConfirmActionModal';
 import { SearchableSelect } from '@/components/common/SearchableSelect';
@@ -560,7 +561,12 @@ export function DocumentsPanel({
   canDelete?: boolean;
   canManageAcceptance?: boolean;
 }) {
+  const { user } = useAuth();
   const { t } = useI18n();
+  const canSeeCreator =
+    user?.roleCode === 'SUPER_ADMIN' ||
+    user?.roleCode === 'SITE_ADMIN' ||
+    user?.roleCode === 'NETWORK_ENGINEER';
   const [sites, setSites] = useState<Site[]>([]);
   const [documents, setDocuments] = useState<DocumentItem[]>([]);
   const [category, setCategory] = useState<'' | DocumentCategory>('');
@@ -755,6 +761,14 @@ export function DocumentsPanel({
                         {acc.documentNo && (
                           <div className="text-[11px] font-mono text-slate-500">{acc.documentNo}</div>
                         )}
+                        {canSeeCreator && acc.createdByName && (
+                          <div className="text-[11px] font-normal text-slate-400 mt-0.5">
+                            Created by:{' '}
+                            <span className="font-medium text-slate-600 dark:text-slate-300">
+                              {acc.createdByName}
+                            </span>
+                          </div>
+                        )}
                       </td>
                       {!fixedSiteId && (
                         <td className="px-4 py-2.5 font-semibold">{acc.site?.siteCode || '-'}</td>
@@ -850,7 +864,20 @@ export function DocumentsPanel({
                     <td className="px-4 py-3 text-xs font-mono">v{doc.currentVersion}</td>
                     <td className="px-4 py-3 text-xs">{formatBytes(doc.fileSize)}</td>
                     <td className="px-4 py-3 text-xs text-slate-500">
-                      {formatThaiDate(doc.updatedAt)}
+                      <div>{formatThaiDate(doc.updatedAt)}</div>
+                      {canSeeCreator &&
+                        (() => {
+                          const actor = doc.versions?.[0]?.uploadedBy || doc.uploadedBy;
+                          if (!actor) return null;
+                          return (
+                            <div className="text-[11px] text-slate-400 mt-0.5">
+                              Uploaded by:{' '}
+                              <span className="font-medium text-slate-600 dark:text-slate-300">
+                                {actor.fullName || actor.username}
+                              </span>
+                            </div>
+                          );
+                        })()}
                     </td>
                     <td className="px-4 py-3 text-right whitespace-nowrap">
                       <button

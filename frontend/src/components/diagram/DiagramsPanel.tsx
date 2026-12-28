@@ -25,6 +25,7 @@ import {
   UploadNewVersionModal,
 } from './DiagramViewer';
 import { DiagramEditor } from './DiagramEditor';
+import { useAuth } from '@/lib/auth-context';
 import { useI18n } from '@/lib/i18n';
 
 export function DiagramsPanel({
@@ -34,7 +35,12 @@ export function DiagramsPanel({
   fixedSiteId?: string;
   canEdit?: boolean;
 }) {
+  const { user } = useAuth();
   const { t } = useI18n();
+  const canSeeCreator =
+    user?.roleCode === 'SUPER_ADMIN' ||
+    user?.roleCode === 'SITE_ADMIN' ||
+    user?.roleCode === 'NETWORK_ENGINEER';
   const [sites, setSites] = useState<Site[]>([]);
   const [diagrams, setDiagrams] = useState<DiagramItem[]>([]);
   const [search, setSearch] = useState('');
@@ -335,6 +341,19 @@ export function DiagramsPanel({
                       Updated {formatThaiTimeDate(d.updatedAt)}
                       {d.fileSize ? ` • ${formatBytes(d.fileSize)}` : ''}
                     </div>
+                    {canSeeCreator &&
+                      (() => {
+                        const actor = d.versions?.[0]?.createdBy || d.createdBy;
+                        if (!actor) return null;
+                        return (
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                            {d.kind === 'EDITOR' ? 'Created by' : 'Uploaded by'}:{' '}
+                            <span className="font-medium text-slate-600 dark:text-slate-300">
+                              {actor.fullName || actor.username}
+                            </span>
+                          </div>
+                        );
+                      })()}
                   </div>
                 </div>
 

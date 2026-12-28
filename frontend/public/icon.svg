@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0b1d3a" />
+      <stop offset="100%" stop-color="#040b18" />
+    </linearGradient>
+    <linearGradient id="neon" x1="12" y1="10" x2="52" y2="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38bdf8" />
+      <stop offset="50%" stop-color="#22d3ee" />
+      <stop offset="100%" stop-color="#34d399" />
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded dark NOC badge -->
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#bg)" stroke="url(#neon)" stroke-width="2.5" />
+
+  <!-- Outer Hexagon Network Frame -->
+  <polygon
+    points="32,10 50,20.5 50,43.5 32,54 14,43.5 14,20.5"
+    stroke="url(#neon)"
+    stroke-width="2.6"
+    stroke-linejoin="round"
+    fill="rgba(34,211,238,0.08)"
+  />
+
+  <!-- Inner Core Links -->
+  <line x1="32" y1="10" x2="32" y2="32" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round" />
+  <line x1="50" y1="43.5" x2="32" y2="32" stroke="#22d3ee" stroke-width="2.2" stroke-linecap="round" />
+  <line x1="14" y1="43.5" x2="32" y2="32" stroke="#34d399" stroke-width="2.2" stroke-linecap="round" />
+
+  <!-- Corner & Center Glowing Nodes -->
+  <circle cx="32" cy="10" r="3.6" fill="#38bdf8" />
+  <circle cx="50" cy="20.5" r="3" fill="#22d3ee" />
+  <circle cx="50" cy="43.5" r="3.6" fill="#34d399" />
+  <circle cx="14" cy="43.5" r="3.6" fill="#34d399" />
+  <circle cx="14" cy="20.5" r="3" fill="#22d3ee" />
+
+  <!-- Central NOC Core -->
+  <circle cx="32" cy="32" r="6.5" fill="#071428" stroke="#67e8f9" stroke-width="2.6" />
+  <circle cx="32" cy="32" r="2.8" fill="#ffffff" />
+</svg>

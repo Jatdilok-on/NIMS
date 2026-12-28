@@ -19,6 +19,7 @@ export interface DevicePayload {
   monitorEnabled?: boolean;
   responsiblePerson?: string | null;
   remark?: string | null;
+  createdById?: string | null;
   switchDetail?: {
     managementVlan?: string | null;
     rack?: string | null;
@@ -280,6 +281,7 @@ export async function createDeviceWithDetails(payload: DevicePayload) {
         monitorEnabled,
         responsiblePerson: payload.responsiblePerson?.trim() || null,
         remark: payload.remark?.trim() || null,
+        createdById: payload.createdById ?? null,
       },
     });
 

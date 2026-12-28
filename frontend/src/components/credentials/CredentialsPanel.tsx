@@ -42,6 +42,10 @@ export function CredentialsPanel({
 }) {
   const { user } = useAuth();
   const { t } = useI18n();
+  const canSeeCreator =
+    user?.roleCode === 'SUPER_ADMIN' ||
+    user?.roleCode === 'SITE_ADMIN' ||
+    user?.roleCode === 'NETWORK_ENGINEER';
   const [sites, setSites] = useState<Site[]>([]);
   const [credentials, setCredentials] = useState<CredentialItem[]>([]);
   const [siteFilter, setSiteFilter] = useState('');
@@ -607,7 +611,17 @@ export function CredentialsPanel({
 
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs pt-1">
                   <div className="text-slate-500">
-                    {t('vault.updated')} {formatThaiDate(cred.passwordUpdatedAt)}
+                    <div>
+                      {t('vault.updated')} {formatThaiDate(cred.passwordUpdatedAt)}
+                    </div>
+                    {canSeeCreator && cred.createdBy && (
+                      <div className="text-[11px] text-slate-400 mt-0.5">
+                        Created by:{' '}
+                        <span className="font-medium text-slate-600 dark:text-slate-300">
+                          {cred.createdBy.fullName || cred.createdBy.username}
+                        </span>
+                      </div>
+                    )}
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
                     {getSafeExternalUrl(cred.url) && (

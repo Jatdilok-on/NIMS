@@ -147,7 +147,7 @@ HOSTNAME_VAL="$(hostname)"
 OS_VER="$(uname -sr)"
 
 while true; do
-  CPU_PCT=$(top -bn1 | grep "Cpu(s)" | awk '{print 100 - $8}' 2>/dev/null || echo 0)
+  read -r CPU_IDLE1 CPU_TOT1 <<< $(awk '/^cpu / { tot=0; for(i=2;i<=NF && i<=9;i++) tot+=$i; print ($5+$6), tot; exit }' /proc/stat 2>/dev/null)
   read -r RAM_TOT RAM_USED <<< $(free -m | awk '/Mem:/ {printf "%.2f %.2f", $2/1024, $3/1024}')
   RAM_PCT=$(awk -v u="$RAM_USED" -v t="$RAM_TOT" 'BEGIN { if (t>0) printf "%.1f", (u/t)*100; else print 0 }')
   DISKS_JSON=$(df -BG -x tmpfs -x devtmpfs --output=target,size,used,avail,pcent | tail -n +2 | awk '{
@@ -169,8 +169,10 @@ while true; do
     TX1["$IFACE"]=$(cat "$P/statistics/tx_bytes" 2>/dev/null || echo 0)
     NIC_LIST+=("$IFACE")
   done
+  sleep 1
+  read -r CPU_IDLE2 CPU_TOT2 <<< $(awk '/^cpu / { tot=0; for(i=2;i<=NF && i<=9;i++) tot+=$i; print ($5+$6), tot; exit }' /proc/stat 2>/dev/null)
+  CPU_PCT=$(awk -v i1="$CPU_IDLE1" -v t1="$CPU_TOT1" -v i2="$CPU_IDLE2" -v t2="$CPU_TOT2" 'BEGIN { dt = t2 - t1; di = i2 - i1; if (dt > 0) { u = ((dt - di) / dt) * 100; if (u < 0) u = 0; if (u > 100) u = 100; printf "%.1f", u } else print 0 }')
   if [ \${#NIC_LIST[@]} -gt 0 ]; then
-    sleep 1
     for IFACE in "\${NIC_LIST[@]}"; do
       P="/sys/class/net/$IFACE"
       RX2=$(cat "$P/statistics/rx_bytes" 2>/dev/null || echo 0)

@@ -356,8 +356,16 @@ router.get('/', async (req, res, next) => {
       ];
     }
 
+    const canSeeCreator =
+      user.roleCode === 'SUPER_ADMIN' ||
+      user.roleCode === 'SITE_ADMIN' ||
+      user.roleCode === 'NETWORK_ENGINEER';
+
     const deviceInclude = {
       site: { select: { id: true, siteCode: true, siteName: true } },
+      ...(canSeeCreator
+        ? { createdBy: { select: { id: true, username: true, fullName: true } } }
+        : {}),
       switchDetail: true,
       accessPointDetail: true,
       apClientDetail: true,
@@ -549,7 +557,7 @@ router.post(
   async (req, res, next) => {
     try {
       const body = deviceInputSchema.parse(req.body);
-      const device = await createDeviceWithDetails(body);
+      const device = await createDeviceWithDetails({ ...body, createdById: req.user!.id });
 
       await recordAuditLog({
         req,

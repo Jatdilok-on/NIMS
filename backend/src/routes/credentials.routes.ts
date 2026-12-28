@@ -80,6 +80,7 @@ function sanitizeCredentialRecord(c: {
   updatedAt: Date;
   site?: { id: string; siteCode: string; siteName: string };
   device?: { id: string; name: string; model: string | null; managementIp: string | null } | null;
+  createdBy?: { id: string; username: string; fullName: string } | null;
   instructions?: Array<{
     id: string;
     title: string;
@@ -106,6 +107,7 @@ function sanitizeCredentialRecord(c: {
     updatedAt: c.updatedAt,
     site: c.site,
     device: c.device,
+    ...(c.createdBy !== undefined ? { createdBy: c.createdBy } : {}),
     instructions: c.instructions || [],
     usernameMasked: '••••••••',
     passwordMasked: '••••••••••••',
@@ -128,6 +130,11 @@ router.get('/', async (req, res, next) => {
       return;
     }
 
+    const canSeeCreator =
+      req.user!.roleCode === 'SUPER_ADMIN' ||
+      req.user!.roleCode === 'SITE_ADMIN' ||
+      req.user!.roleCode === 'NETWORK_ENGINEER';
+
     const rows = await prisma.credential.findMany({
       where: {
         ...(siteId ? { siteId } : permitted !== null ? { siteId: { in: permitted } } : {}),
@@ -149,6 +156,9 @@ router.get('/', async (req, res, next) => {
       include: {
         site: { select: { id: true, siteCode: true, siteName: true } },
         device: { select: { id: true, name: true, model: true, managementIp: true } },
+        ...(canSeeCreator
+          ? { createdBy: { select: { id: true, username: true, fullName: true } } }
+          : {}),
         instructions: {
           select: { id: true, title: true, howToConnect: true, steps: true, notes: true },
         },

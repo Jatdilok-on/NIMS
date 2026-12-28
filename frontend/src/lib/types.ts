@@ -132,6 +132,7 @@ export interface Device {
   createdAt: string;
   updatedAt: string;
   site?: { id: string; siteCode: string; siteName: string };
+  createdBy?: { id?: string; username: string; fullName: string } | null;
   switchDetail?: Record<string, unknown> | null;
   accessPointDetail?: Record<string, unknown> | null;
   apClientDetail?: Record<string, unknown> | null;
@@ -162,6 +163,7 @@ export interface Subnet {
   hasLiveAgent?: boolean;
   site?: { id: string; siteCode: string; siteName: string };
   vlan?: { id: string; vlanId: number; name: string } | null;
+  createdBy?: { id?: string; username: string; fullName: string } | null;
 }
 
 export interface CredentialItem {
@@ -181,6 +183,7 @@ export interface CredentialItem {
   usernameMasked: string;
   passwordMasked: string;
   site?: { id: string; siteCode: string; siteName: string };
+  createdBy?: { id?: string; username: string; fullName: string } | null;
   instructions?: Array<{
     id: string;
     title: string;
@@ -216,6 +219,7 @@ export interface DiagramItem {
   fileSize?: number | null;
   updatedAt: string;
   site?: { id: string; siteCode: string; siteName: string };
+  createdBy?: { id?: string; username: string; fullName: string } | null;
   versions?: Array<{
     id: string;
     version: number;
@@ -255,6 +259,7 @@ export interface DocumentItem {
     fileSize: number;
     changeNote?: string | null;
     createdAt: string;
+    uploadedBy?: { username: string; fullName: string } | null;
   }>;
 }
 

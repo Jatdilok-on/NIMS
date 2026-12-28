@@ -193,7 +193,7 @@ export function NotificationBell({
       </button>
 
       {open && (
-        <div className="absolute right-0 mt-2 w-[360px] max-w-[calc(100vw-1.5rem)] rounded-2xl border border-[var(--nims-border)] bg-[var(--nims-surface)] shadow-2xl z-50 overflow-hidden">
+        <div className="fixed inset-x-3 top-16 sm:inset-x-auto sm:top-auto sm:absolute sm:right-0 sm:mt-2 sm:w-[360px] max-w-[calc(100vw-1.5rem)] rounded-2xl border border-[var(--nims-border)] bg-[var(--nims-surface)] shadow-2xl z-50 overflow-hidden">
           <div className="px-3.5 py-2.5 border-b border-[var(--nims-border)] flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <span className="text-sm font-semibold text-[var(--nims-text)]">

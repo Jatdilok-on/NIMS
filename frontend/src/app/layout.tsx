@@ -24,6 +24,10 @@ export const metadata: Metadata = {
   authors: [{ name: APP_META.author }],
   creator: APP_META.author,
   publisher: APP_META.author,
+  icons: {
+    icon: [{ url: '/icon.svg', type: 'image/svg+xml' }],
+    shortcut: ['/icon.svg'],
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

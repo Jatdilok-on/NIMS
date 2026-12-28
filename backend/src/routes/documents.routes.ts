@@ -55,15 +55,28 @@ router.get('/', async (req, res, next) => {
       ];
     }
 
+    const canSeeCreator =
+      req.user!.roleCode === 'SUPER_ADMIN' ||
+      req.user!.roleCode === 'SITE_ADMIN' ||
+      req.user!.roleCode === 'NETWORK_ENGINEER';
+
     const documents = await prisma.document.findMany({
       where,
       include: {
         site: { select: { id: true, siteCode: true, siteName: true } },
-        uploadedBy: { select: { id: true, username: true, fullName: true } },
-        versions: {
-          orderBy: { versionNumber: 'desc' },
-          include: { uploadedBy: { select: { id: true, username: true, fullName: true } } },
-        },
+        ...(canSeeCreator
+          ? {
+              uploadedBy: { select: { id: true, username: true, fullName: true } },
+              versions: {
+                orderBy: { versionNumber: 'desc' },
+                include: { uploadedBy: { select: { id: true, username: true, fullName: true } } },
+              },
+            }
+          : {
+              versions: {
+                orderBy: { versionNumber: 'desc' },
+              },
+            }),
       },
       orderBy: { updatedAt: 'desc' },
     });
@@ -250,6 +263,11 @@ router.get('/acceptance', async (req, res, next) => {
     if (siteId) where.siteId = siteId;
     else if (permitted !== null) where.siteId = { in: permitted };
 
+    const canSeeCreator =
+      req.user!.roleCode === 'SUPER_ADMIN' ||
+      req.user!.roleCode === 'SITE_ADMIN' ||
+      req.user!.roleCode === 'NETWORK_ENGINEER';
+
     const items = await prisma.acceptanceDocument.findMany({
       where,
       include: {
@@ -257,7 +275,15 @@ router.get('/acceptance', async (req, res, next) => {
       },
       orderBy: { updatedAt: 'desc' },
     });
-    res.json({ acceptanceDocuments: items });
+    res.json({
+      acceptanceDocuments: canSeeCreator
+        ? items
+        : items.map((item) => ({
+            ...item,
+            createdById: undefined,
+            createdByName: undefined,
+          })),
+    });
   } catch (err) {
     next(err);
   }
