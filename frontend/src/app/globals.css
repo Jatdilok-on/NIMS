@@ -10,6 +10,7 @@
 
 :root,
 [data-theme="light"] {
+  color-scheme: light;
   --nims-primary: #0f2942;
   --nims-primary-hover: #173a5e;
   --nims-secondary: #2563eb;
@@ -27,6 +28,7 @@
 
 .dark,
 [data-theme="dark"] {
+  color-scheme: dark;
   --nims-primary: #1e3a5f;
   --nims-primary-hover: #284b7a;
   --nims-secondary: #3b82f6;
@@ -43,6 +45,7 @@
 }
 
 [data-theme="midnight"] {
+  color-scheme: dark;
   --nims-primary: #0e3a5c;
   --nims-primary-hover: #155280;
   --nims-secondary: #06b6d4;
@@ -91,6 +94,7 @@
 }
 
 [data-theme="nord"] {
+  color-scheme: dark;
   --nims-primary: #2e3440;
   --nims-primary-hover: #3b4252;
   --nims-secondary: #38bdf8;

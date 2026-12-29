@@ -100,12 +100,12 @@ function DeviceStatusPill({
         value={status}
         aria-label="Device status"
         onChange={(e) => onChange(e.target.value as DeviceStatus)}
-        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100"
       >
-        <option value="ONLINE">ONLINE</option>
-        <option value="OFFLINE">OFFLINE</option>
-        <option value="MAINTENANCE">MAINTENANCE</option>
-        <option value="UNKNOWN">UNKNOWN</option>
+        <option value="ONLINE" className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100">ONLINE</option>
+        <option value="OFFLINE" className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100">OFFLINE</option>
+        <option value="MAINTENANCE" className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100">MAINTENANCE</option>
+        <option value="UNKNOWN" className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100">UNKNOWN</option>
       </select>
     </div>
   );
