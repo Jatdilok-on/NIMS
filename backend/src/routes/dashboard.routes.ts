@@ -309,12 +309,14 @@ router.get('/notifications', async (req, res, next) => {
     const deviceItems: UnifiedNotification[] = [];
     for (const log of deviceLogs) {
       const details = (log.details ?? {}) as Record<string, unknown>;
-      if (String(details.to || '').toUpperCase() !== 'OFFLINE') continue;
+      const toStatus = String(details.toStatus || details.to || '').toUpperCase();
+      if (toStatus !== 'OFFLINE') continue;
       const site = log.siteId ? siteMap.get(log.siteId) : undefined;
-      const devName = String(details.deviceName || details.name || 'Device');
+      const devName = String(log.deviceName || details.deviceName || details.name || 'Device');
       const ip = details.ip ? String(details.ip) : '';
       const method = details.method ? String(details.method) : '';
-      const msgParts = [site?.siteCode, ip, method ? `(${method})` : ''].filter(Boolean);
+      const siteCode = log.siteCode || site?.siteCode;
+      const msgParts = [siteCode, ip, method ? `(${method})` : ''].filter(Boolean);
       deviceItems.push({
         key: `dev:${log.id}`,
         source: 'DEVICE',
@@ -323,7 +325,7 @@ router.get('/notifications', async (req, res, next) => {
         message: msgParts.join(' • ') || 'Device went offline',
         detectedAt: log.createdAt.toISOString(),
         href: log.siteId ? `/sites/${log.siteId}?tab=logs` : '/sites',
-        siteCode: site?.siteCode,
+        siteCode: siteCode ?? undefined,
       });
       if (deviceItems.length >= 25) break;
     }
