@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { formatThaiTimeDate } from '@/lib/dateFormat';
 import {
   AlertTriangle,
+  Check,
   ChevronDown,
   Download,
   Edit,
@@ -67,6 +68,17 @@ const STATUS_BADGE: Record<DeviceStatus, string> = {
     'bg-slate-500/10 border-slate-400/30 text-slate-600 dark:bg-slate-800/80 dark:border-slate-700 dark:text-slate-300',
 };
 
+const STATUS_DROPDOWN_OPTIONS: Array<{
+  value: DeviceStatus;
+  label: string;
+  dot: string;
+}> = [
+  { value: 'ONLINE', label: 'ONLINE', dot: 'bg-emerald-500' },
+  { value: 'OFFLINE', label: 'OFFLINE', dot: 'bg-rose-500' },
+  { value: 'MAINTENANCE', label: 'MAINTENANCE', dot: 'bg-amber-500' },
+  { value: 'UNKNOWN', label: 'UNKNOWN', dot: 'bg-slate-400' },
+];
+
 function DeviceStatusPill({
   status,
   live = false,
@@ -78,6 +90,46 @@ function DeviceStatusPill({
   canEdit?: boolean;
   onChange?: (next: DeviceStatus) => void;
 }) {
+  const [open, setOpen] = useState(false);
+  const [menuPos, setMenuPos] = useState<{ top?: number; bottom?: number; left: number } | null>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const updatePosition = () => {
+      const rect = buttonRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      const spaceBelow = window.innerHeight - rect.bottom;
+      const left = Math.min(Math.max(8, rect.left), window.innerWidth - 184);
+      if (spaceBelow < 210 && rect.top > 210) {
+        setMenuPos({ bottom: window.innerHeight - rect.top + 6, left });
+      } else {
+        setMenuPos({ top: rect.bottom + 6, left });
+      }
+    };
+    updatePosition();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    const onClickOutside = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const onScrollOrResize = () => setOpen(false);
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('mousedown', onClickOutside);
+    window.addEventListener('scroll', onScrollOrResize, true);
+    window.addEventListener('resize', onScrollOrResize);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('mousedown', onClickOutside);
+      window.removeEventListener('scroll', onScrollOrResize, true);
+      window.removeEventListener('resize', onScrollOrResize);
+    };
+  }, [open]);
+
   const ledClass = getDeviceLedClass(status, live);
   const pillContent = (
     <span
@@ -85,7 +137,11 @@ function DeviceStatusPill({
     >
       <span className={ledClass} aria-hidden="true" />
       <span>{status}</span>
-      {canEdit && <ChevronDown className="h-3 w-3 opacity-60" />}
+      {canEdit && (
+        <ChevronDown
+          className={`h-3 w-3 opacity-60 transition-transform duration-150 ${open ? 'rotate-180' : ''}`}
+        />
+      )}
     </span>
   );
 
@@ -94,19 +150,60 @@ function DeviceStatusPill({
   }
 
   return (
-    <div className="relative inline-flex items-center" title="Click to change status">
-      {pillContent}
-      <select
-        value={status}
+    <div ref={containerRef} className="relative inline-flex items-center">
+      <button
+        ref={buttonRef}
+        type="button"
         aria-label="Device status"
-        onChange={(e) => onChange(e.target.value as DeviceStatus)}
-        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100"
+        aria-expanded={open}
+        title="Click to change status"
+        onClick={() => setOpen((v) => !v)}
+        className="cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--nims-secondary)]/60 rounded-full"
       >
-        <option value="ONLINE" className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100">ONLINE</option>
-        <option value="OFFLINE" className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100">OFFLINE</option>
-        <option value="MAINTENANCE" className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100">MAINTENANCE</option>
-        <option value="UNKNOWN" className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100">UNKNOWN</option>
-      </select>
+        {pillContent}
+      </button>
+
+      {open && menuPos && (
+        <div
+          style={{
+            position: 'fixed',
+            top: menuPos.top,
+            bottom: menuPos.bottom,
+            left: menuPos.left,
+          }}
+          className="w-44 rounded-xl border border-[var(--nims-border)] bg-[var(--nims-surface)] shadow-2xl z-[80] overflow-hidden py-1"
+        >
+          <div className="px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--nims-muted)] border-b border-[var(--nims-border)]/70">
+            สถานะอุปกรณ์
+          </div>
+          <div className="divide-y divide-[var(--nims-border)]/40">
+            {STATUS_DROPDOWN_OPTIONS.map((opt) => {
+              const selected = opt.value === status;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    if (opt.value !== status) onChange(opt.value);
+                  }}
+                  className={`w-full px-3 py-2 text-left text-xs font-semibold flex items-center justify-between gap-2 transition cursor-pointer ${
+                    selected
+                      ? 'bg-[var(--nims-secondary)]/15 text-[var(--nims-secondary)]'
+                      : 'text-[var(--nims-text)] hover:bg-slate-100/80 dark:hover:bg-slate-800/70'
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <span className={`h-2 w-2 rounded-full ${opt.dot}`} />
+                    <span>{opt.label}</span>
+                  </span>
+                  {selected && <Check className="h-3.5 w-3.5 shrink-0" />}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
